@@ -1,5 +1,6 @@
 const { OpenAI } = require('openai');
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const fetch = require('node-fetch');
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, fetch: fetch });
 
 exports.generate = async (req,res)=>{
   try{
