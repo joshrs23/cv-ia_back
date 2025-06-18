@@ -40,7 +40,8 @@ exports.generate = [authenticate,async (req,res)=>{
 }];
 */
 // controllers/gpt.js
-const { Configuration, OpenAIApi } = require('openai');   // ← SDK 3.x
+// controllers/gpt.js
+const { Configuration, OpenAIApi } = require('openai'); // SDK 3.x
 const Users        = require('../models/users');
 const authenticate = require('../middlewares/authenticate');
 
@@ -65,36 +66,45 @@ exports.generate = [
       // Datos del usuario sin password
       const profile = await Users.findById(req.user.userId).select('-password');
 
-      /* Prompt */
+      /* Prompt mejorado */
       const prompt = `
-        You are an expert resume writer. Based on the following candidate data and job description, generate:
+You are an expert resume writer. Using ALL the candidate data below (do NOT omit any experience) and the job description, produce two blocks:
 
-        1. "Resume:" – an ATS-compliant resume in English tailored to the job.
-        2. "Cover Letter:" – a persuasive and personalized cover letter in English.
+1. "Resume:" – ATS-compliant, in English, tailored to the job. Show every role with exact dates.
+2. "Cover Letter:" – Persuasive, in English. Replace [Current Date] with today's date.
 
-        Candidate Profile (JSON):
-        ${JSON.stringify(profile, null, 2)}
+Candidate Profile (JSON):
+${JSON.stringify(profile, null, 2)}
 
-        Job Description:
-        ${jobDescription}
+Job Description:
+${jobDescription}
       `;
 
-      /* Llamada a chat completion */
+      /* Llamada a Chat Completion */
       const completion = await openai.createChatCompletion({
-        model: 'gpt-4o',
+        model   : 'gpt-4o',
         messages: [{ role: 'user', content: prompt }]
       });
 
-      const content = completion.data.choices[0].message.content;
+      /* Extraer contenido */
+      let content = completion.data.choices[0].message.content;
 
-      /* Parsear respuesta */
+      /* Reemplazar [Current Date] */
+      const today = new Date().toLocaleDateString('en-CA', {
+        year : 'numeric',
+        month: 'long',
+        day  : 'numeric'
+      });
+      content = content.replace(/\[Current Date\]/g, today);
+
+      /* Separar Resume / Cover */
       const [, resume, cover] =
         content.match(/Resume:\s*([\s\S]*?)Cover Letter:\s*([\s\S]*)/) || [];
 
       res.json({
-        success: true,
-        resume: resume?.trim() || '',
-        coverLetter: cover?.trim() || ''
+        success    : true,
+        resume     : resume?.trim()     || '',
+        coverLetter: cover?.trim()      || ''
       });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
