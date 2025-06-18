@@ -5,7 +5,6 @@ const Users = require('../models/users');
 async function authenticate(req, res, next) {
 
     const token = req.header('Authorization');
-    const { userId } = req.body; 
 
     if (!token) {
         return res.json({success: false,message: "Missing token",});
@@ -15,22 +14,12 @@ async function authenticate(req, res, next) {
         return res.json({ success: false, message: "Invalid token format" });
     }
 
-    if (!userId) {
-        return res.json({ success: false, message: "userId is required" });
-    }
-
     try {
 
         const decodedToken = jwt.verify(token.split(' ')[1], secretKey);
 
         if (!decodedToken || !decodedToken.userId) {
             return res.json({ success: false, message: "Invalid token" });
-        }
-
-        req.user = decodedToken;
-
-        if (req.user.userId !== userId) {
-            return res.json({ success: false, message: "This token does not belong to you" });
         }
 
         const user = await Users.findById(decodedToken.userId).select("active");
