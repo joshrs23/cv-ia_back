@@ -1,17 +1,9 @@
 const { OpenAI } = require('openai');
-const fetch      = require('node-fetch');
+//const fetch      = require('node-fetch');
+const { fetch, Headers, Blob, FormData } = require('undici');
 const Users      = require('../models/users');
 const authenticate = require('../middlewares/authenticate');
 
-//sino probar actualizar y borrar eso
-if (typeof global.Headers === 'undefined') {
-  global.Headers = fetch.Headers;
-}
-
-if (typeof global.Blob === 'undefined') {
-  global.Blob = fetch.Blob;
-}
-//sino probar actualizar y borrar eso
 
 const openai = new OpenAI({ apiKey:process.env.OPENAI_API_KEY, fetch });
 
