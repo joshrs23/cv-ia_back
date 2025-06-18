@@ -66,9 +66,16 @@ exports.generate = [
       // Datos del usuario sin password
       const profile = await Users.findById(req.user.userId).select('-password');
 
+
+      
+      const today = new Date().toLocaleDateString('en-CA', {
+        year : 'numeric',
+        month: 'long',
+        day  : 'numeric'
+      });
       /* Prompt mejorado */
-      const prompt = `
-You are an expert resume writer. Using ALL the candidate data below (do NOT omit any experience) and the job description, produce two blocks:
+      /*const prompt = `
+You are an expert resume writer. Using ALL the candidate data below (do NOT omit any experience, even if it has same company look if it has different date, if it has diferentdate date put it) and the job description, produce two blocks:
 
 1. "Resume:" – ATS-compliant, in English, tailored to the job. Show every role with exact dates.
 2. "Cover Letter:" – Persuasive, in English. Replace [Current Date] with today's date.
@@ -78,7 +85,50 @@ ${JSON.stringify(profile, null, 2)}
 
 Job Description:
 ${jobDescription}
+      `;*/
+
+      const prompt = `
+      You are an **award-winning professional resume writer** and former
+      Fortune-500 recruiter.
+
+      --------------------------------------------
+      **OUTPUT REQUIREMENTS – produce *exactly* two top-level sections:**
+
+      1. \`Resume:\`
+         * English, ATS-compliant (plain text, no tables, no images)
+         * Use reverse-chronological order.
+         * **DO NOT DROP** any role.  
+           – If the same company appears twice with different dates, show *both* (use YYYY-MM or “Jan 2020 – Present”).  
+         * For every role write 3-6 accomplishment bullets in “action → result” style.  
+           – **Prioritise** bullets that prove the candidate can *excel in the target job* (hard skills, tools, metrics).  
+           – Quantify impact whenever numbers are present in the data.  
+         * Use simple section headings: “Professional Summary”, “Work Experience”, “Education”, “Technical Skills”, “Projects”, “Languages”, “Awards”.  
+         * Keep line length ≤ 80 chars.
+
+      2. \`Cover Letter:\`
+         * English, persuasive business tone, one page max.
+         * Replace the token **[Current Date]** by **${today}**.
+         * Address the company generically as “Hiring Manager”.
+         * First paragraph = a crisp hook (max 2 sentences) tailored to the job.
+         * Body paragraphs = connect top 3-4 requirements from the **Job Description** to specific evidence in the **Candidate Profile** (no new facts).
+         * Closing paragraph = polite call to action + signature “Sincerely, <Name>”.
+
+      --------------------------------------------
+      **INPUT DATA – use EVERYTHING below (do NOT hallucinate, do NOT discard):**
+
+      Candidate Profile (JSON):
+      \`\`\`json
+      ${JSON.stringify(profile, null, 2)}
+      \`\`\`
+
+      Job Description:
+      """
+      ${jobDescription}
+      """
+
+      Remember: no HTML, no markdown bold (**). Output *only* the two requested blocks in the order specified.
       `;
+
 
       /* Llamada a Chat Completion */
       const completion = await openai.createChatCompletion({
@@ -90,11 +140,6 @@ ${jobDescription}
       let content = completion.data.choices[0].message.content;
 
       /* Reemplazar [Current Date] */
-      const today = new Date().toLocaleDateString('en-CA', {
-        year : 'numeric',
-        month: 'long',
-        day  : 'numeric'
-      });
       content = content.replace(/\[Current Date\]/g, today);
 
       /* Separar Resume / Cover */
