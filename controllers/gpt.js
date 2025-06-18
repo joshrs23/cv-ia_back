@@ -1,10 +1,11 @@
 const { OpenAI } = require('openai');
 const fetch      = require('node-fetch');
 const Users      = require('../models/users');
+const authenticate = require('../middlewares/authenticate');
 
 const openai = new OpenAI({ apiKey:process.env.OPENAI_API_KEY, fetch });
 
-exports.generate = async (req,res)=>{
+exports.generate = [authenticate,async (req,res)=>{
   try{
     const { jobDescription } = req.body;
     if (!jobDescription) return res.status(400).json({ success:false, message:'Job description required' });
@@ -35,4 +36,4 @@ exports.generate = async (req,res)=>{
   }catch(err){
     res.status(500).json({ success:false, message:err.message });
   }
-};
+}];
