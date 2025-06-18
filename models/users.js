@@ -16,7 +16,8 @@ const experienceSchema = new mongoose.Schema({
 const educationSchema = new mongoose.Schema({
   school: { type: String, required: true },
   degree: { type: String, required: true },
-  year:   { type: String, required: true }
+  year:   { type: String, required: true },
+  location: { type: String, default: '' }
 }, { _id: false });
 
 const projectSchema = new mongoose.Schema({
