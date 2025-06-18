@@ -11,10 +11,10 @@ exports.generate = async (req,res)=>{
 
     const profile = await Users.findById(req.user.userId).select('-password');
     const prompt = `
-      You are an expert resume writer. Produce:
+      You are an expert resume writer. Based on the following candidate data and job description, generate::
 
       1. "Resume:" – an ATS-compliant resume in English tailored to the job.
-      2. "Cover Letter:" – a persuasive cover letter in English.
+      2. "Cover Letter:" – a persuasive and personalized cover letter in English.
 
       Candidate Profile (JSON):
       ${JSON.stringify(profile, null, 2)}
