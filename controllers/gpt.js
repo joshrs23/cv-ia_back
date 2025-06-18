@@ -1,10 +1,13 @@
 const { OpenAI } = require('openai');
 const fetch      = require('node-fetch');
-const { Headers } = require('node-fetch');
 const Users      = require('../models/users');
 const authenticate = require('../middlewares/authenticate');
 
-const openai = new OpenAI({ apiKey:process.env.OPENAI_API_KEY, fetch,headers: Headers });
+if (typeof global.Headers === 'undefined') {
+  global.Headers = fetch.Headers;
+}
+
+const openai = new OpenAI({ apiKey:process.env.OPENAI_API_KEY, fetch });
 
 exports.generate = [authenticate,async (req,res)=>{
   try{
