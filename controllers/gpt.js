@@ -1,16 +1,38 @@
 const { OpenAI } = require('openai');
-const fetch = require('node-fetch');
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, fetch: fetch });
+const fetch      = require('node-fetch');
+const Users      = require('../models/users');
+
+const openai = new OpenAI({ apiKey:process.env.OPENAI_API_KEY, fetch });
 
 exports.generate = async (req,res)=>{
   try{
-    const { job } = req.body;
-    const profile = await require('../models/users').findById(req.user.userId).select('-password');
-    if(!job) return res.status(400).json({ success:false,message:'Job description required'});
-    const prompt = `Perfil: ${JSON.stringify(profile)}\n\nPuesto: ${job}\n\n1. CV formato ATS.\n2. Carta presentación.`;
-    const completion = await openai.chat.completions.create({ model:'gpt-4o', messages:[{ role:'user', content:prompt }] });
-    const output = completion.choices[0].message.content;
-    const [resume, cover] = output.split(/\n\nCarta de presentación[:\s]/i);
-    res.json({ success:true, resume:resume.trim(), coverLetter:(cover||'').trim() });
-  }catch(err){ res.status(500).json({ success:false,message:err.message }); }
+    const { jobDescription } = req.body;
+    if (!jobDescription) return res.status(400).json({ success:false, message:'Job description required' });
+
+    const profile = await Users.findById(req.user.userId).select('-password');
+    const prompt = `
+      You are an expert resume writer. Produce:
+
+      1. "Resume:" – an ATS-compliant resume in English tailored to the job.
+      2. "Cover Letter:" – a persuasive cover letter in English.
+
+      Candidate Profile (JSON):
+      ${JSON.stringify(profile, null, 2)}
+
+      Job Description:
+      ${jobDescription}
+      `;
+
+    const completion = await openai.chat.completions.create({
+      model:'gpt-4o',
+      messages:[{ role:'user', content:prompt }]
+    });
+
+    const content = completion.choices[0].message.content;
+    const [_, resume, cover] = content.match(/Resume:\s*([\s\S]*?)Cover Letter:\s*([\s\S]*)/) || [];
+
+    res.json({ success:true, resume:resume?.trim()||'', coverLetter:cover?.trim()||'' });
+  }catch(err){
+    res.status(500).json({ success:false, message:err.message });
+  }
 };

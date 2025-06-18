@@ -1,59 +1,103 @@
-const jwt = require('jsonwebtoken');
-const Users = require('../models/users');
+const jwt          = require('jsonwebtoken');
+const Users        = require('../models/users');
 const authenticate = require('../middlewares/authenticate');
+const pdfParse     = require('pdf-parse');
+const multer       = require('multer');
+const path         = require('path');
+const fs           = require('fs');
 
-exports.register = async (req, res) => {
-  try {
+// ── multer para CV ─────────────────────────────────────────────
+const upload = multer({ dest:path.join(__dirname,'..','uploads') });
+
+// ── REGISTER ───────────────────────────────────────────────────
+exports.register = async (req,res)=>{
+  try{
     const { name, email, password } = req.body;
-    if (!name || !email || !password) return res.status(400).json({ success: false, message: 'All fields required' });
+    if(!name||!email||!password)
+      return res.status(400).json({ success:false, message:'All fields required' });
 
-    const existingUser = await Users.findOne({ email });
-    if (existingUser) return res.json({ success: false, message: 'Email already registered' });
+    if (await Users.findOne({ email }))
+      return res.json({ success:false, message:'Email already registered' });
 
-    const user = new Users({ name, email, password });
-    await user.save();
+    const user  = await Users.create({ name,email,password });
+    const token = jwt.sign({ userId:user._id }, process.env.JWT_SECRET);
 
-    const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET);
-    res.json({ success: true, token, user: { id: user._id, name: user.name, email: user.email } });
-  } catch (err) {
-    res.status(500).json({ success: false, message: 'Error: ' + err.message });
+    res.json({ success:true, token, user:{ id:user._id, name:user.name, email:user.email } });
+  }catch(err){
+    res.status(500).json({ success:false, message:'Error: '+err.message });
   }
 };
 
-exports.login = async (req, res) => {
-  try {
+// ── LOGIN ──────────────────────────────────────────────────────
+exports.login = async (req,res)=>{
+  try{
     const { email, password } = req.body;
-    if (!email || !password) return res.status(400).json({ success: false, message: 'Email and password are required' });
+    if(!email||!password)
+      return res.status(400).json({ success:false, message:'Email and password required' });
 
     const user = await Users.findOne({ email }).select('+password');
-    if (!user || !user.active) return res.json({ success: false, message: 'Invalid credentials or inactive account' });
+    if(!user||!user.active) return res.json({ success:false, message:'Invalid credentials' });
 
-    const match = await user.comparePassword(password);
-    if (!match) return res.json({ success: false, message: 'Incorrect password' });
+    if(!await user.comparePassword(password))
+      return res.json({ success:false, message:'Incorrect password' });
 
-    const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET);
-    res.json({ success: true, token, user: { id: user._id, name: user.name, email: user.email } });
-  } catch (err) {
-    res.status(500).json({ success: false, message: 'Error: ' + err.message });
+    const token = jwt.sign({ userId:user._id }, process.env.JWT_SECRET);
+    res.json({ success:true, token, user:{ id:user._id, name:user.name, email:user.email } });
+  }catch(err){
+    res.status(500).json({ success:false, message:'Error: '+err.message });
   }
 };
 
-exports.getProfile = [authenticate, async (req, res) => {
-  try {
+// ── GET PROFILE ────────────────────────────────────────────────
+exports.getProfile = [authenticate, async (req,res)=>{
+  try{
     const user = await Users.findById(req.user.userId).select('-password');
-    if (!user) return res.json({ success: false, message: 'User not found' });
-    res.json({ success: true, user });
-  } catch (err) {
-    res.status(500).json({ success: false, message: 'Error: ' + err.message });
+    if(!user) return res.json({ success:false, message:'User not found' });
+    res.json({ success:true, user });
+  }catch(err){
+    res.status(500).json({ success:false, message:'Error: '+err.message });
   }
 }];
 
-exports.updateProfile = [authenticate, async (req, res) => {
-  try {
-    const update = req.body;
-    await Users.findByIdAndUpdate(req.user.userId, update);
-    res.json({ success: true, message: 'Profile updated' });
-  } catch (err) {
-    res.status(500).json({ success: false, message: 'Error: ' + err.message });
+// ── UPDATE PROFILE ─────────────────────────────────────────────
+exports.updateProfile = [authenticate, async (req,res)=>{
+  try{
+    await Users.findByIdAndUpdate(req.user.userId, { ...req.body, ftime:false });
+    res.json({ success:true, message:'Profile updated' });
+  }catch(err){
+    res.status(500).json({ success:false, message:'Error: '+err.message });
   }
 }];
+
+// ── IMPORT LINKEDIN (texto) ────────────────────────────────────
+exports.importLinkedIn = [authenticate, async (req,res)=>{
+  const { linkedinText } = req.body;
+  if(!linkedinText) return res.json({ success:false, message:'No text provided' });
+
+  const lines = linkedinText.split('\n').map(l=>l.trim()).filter(Boolean);
+  const about = lines[0];
+  const skills = lines.find(l=>/^skills:/i.test(l))
+                     ?.replace(/skills:/i,'')
+                     .split(',').map(s=>s.trim()) || [];
+
+  await Users.findByIdAndUpdate(req.user.userId, { about, skills, ftime:false });
+  res.json({ success:true, message:'LinkedIn data imported' });
+}];
+
+// ── UPLOAD PDF CV ──────────────────────────────────────────────
+exports.uploadPdf = [
+  authenticate,
+  upload.single('cv'),
+  async (req,res)=>{
+    if(!req.file) return res.json({ success:false, message:'PDF missing' });
+
+    const data   = fs.readFileSync(req.file.path);
+    const parsed = await pdfParse(data);
+
+    await Users.findByIdAndUpdate(
+      req.user.userId,
+      { cvPdfPath:req.file.filename, about:parsed.text.slice(0,500), ftime:false }
+    );
+    res.json({ success:true, message:'PDF uploaded & parsed' });
+  }
+];
