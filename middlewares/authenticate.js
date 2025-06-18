@@ -31,6 +31,8 @@ async function authenticate(req, res, next) {
         if (!user.active) {
             return res.json({ success: false, message: "User account is not active." });
         }
+
+        req.user = decodedToken;
         
         next();
 
