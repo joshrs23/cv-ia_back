@@ -1,6 +1,6 @@
 const { OpenAI } = require('openai');
 const fetch      = require('node-fetch');
-const { Headers } = fetch;
+const { Headers } = require('node-fetch');
 const Users      = require('../models/users');
 const authenticate = require('../middlewares/authenticate');
 
