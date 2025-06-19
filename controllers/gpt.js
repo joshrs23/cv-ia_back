@@ -102,7 +102,7 @@ ${jobDescription}
          * For every role write 3-6 accomplishment bullets in “action → result” style.  
            – **Prioritise** bullets that prove the candidate can *excel in the target job* (hard skills, tools, metrics).  
            – Quantify impact whenever numbers are present in the data.  
-         * Use simple section headings: “"Professional Headline",personal information”, “Summary”, “Skills”, “Professional Experience”, “Education”, “Awards”, “Languages”, “Projects”.  
+         * Use simple section headings: “Professional Headline”,“personal information”, “Summary”, “Skills”, “Professional Experience”, “Education”, “Awards”, “Languages”, “Projects”.  
          * Keep line length ≤ 80 chars.
 
       2. \`Cover Letter:\`
