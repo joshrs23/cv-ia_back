@@ -104,7 +104,7 @@ ${jobDescription}
            – Quantify impact whenever numbers are present in the data.  
          * Use all these simple section headings: “personal information”,“Professional Headline”, “Summary”, “Skills”, “Professional Experience”, “Education”, “Awards”, “Languages”, “Projects”. 
            – “personal information” → include: Name, Email, Phone, Location, LinkedIn, GitHub (one per line)
-         * Keep line length ≤ 80 chars.
+         * Keep line length ≤ 90 chars.
 
       2. \`Cover Letter:\`
          * English, persuasive business tone, one page max.
