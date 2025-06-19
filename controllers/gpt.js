@@ -104,7 +104,6 @@ ${jobDescription}
            – Quantify impact whenever numbers are present in the data.  
          * Use all these simple section headings: “personal information”,“Professional Headline”, “Summary”, “Skills”, “Professional Experience”, “Education”, “Awards”, “Languages”, “Projects”. 
            – “personal information” → include: Name, Email, Phone, Location, LinkedIn, GitHub (one per line)
-           – “Professional Headline” → 1 sentence tagline for the candidate 
          * Keep line length ≤ 80 chars.
 
       2. \`Cover Letter:\`
