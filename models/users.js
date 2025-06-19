@@ -10,7 +10,9 @@ const experienceSchema = new mongoose.Schema({
   isCurrent:   { type: Boolean, default: false },
   location:    { type: String, default: '' },
   modality:    { type: String, enum: ['On-site', 'Remote', 'Hybrid'], default: 'On-site' },
-  description: { type: String, default: '' }
+  description: { type: String, default: '' },
+  technologies: { type: [String], default: [] },     
+  achievements: { type: [String], default: [] } 
 }, { _id: false });
 
 const educationSchema = new mongoose.Schema({
