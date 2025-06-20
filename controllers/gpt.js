@@ -115,6 +115,10 @@ ${jobDescription}
               - Bullet 2: (use varied and impactful verbs to avoid repetition)
               - Bullet n: (use varied and impactful verbs to avoid repetition)
               <Key Technologies>: tech1, tech2,..., techn 
+            - In “Education”, each study must follow **this exact format**:
+              <degree>
+              <school>, <location> 
+              <YYYY>
    
          * Keep line length ≤ 90 chars.
 
