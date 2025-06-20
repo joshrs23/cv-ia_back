@@ -103,7 +103,7 @@ ${jobDescription}
            – **Prioritise** bullets that prove the candidate can *excel in the target job* (hard skills, tools, metrics).  
            – Quantify impact whenever numbers are present in the data.  
          * Use all these simple section headings: “personal information”,“Professional Headline”, “Summary”, “Skills”, “Professional Experience”, “Education”, “Awards”, “Languages”, “Projects”. 
-           – “personal information” → include: Name, Email, Phone, Location, LinkedIn, GitHub (one per line)
+           – “personal information” → include: Name, Email, Phone, Location, LinkedIn, GitHub (one per line), and put <tag name> : value
            – “Professional Headline” → 1 concise tagline (≤ 10 words) highlighting target role + 3-4 core technologie 
            – “Summary” → 3-4 lines: years of experience, domain expertise, signature strengths, top achievements  
            – “Skills” → comma-separated list; group by category if > 15 items (e.g., Languages, Frameworks, Cloud). 
