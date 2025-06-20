@@ -128,9 +128,10 @@ ${jobDescription}
          * Address the company generically as “Hiring Manager”.
          * First paragraph = a crisp hook (max 2 sentences) tailored to the job.
          * Body paragraphs = select 3–4 relevant job requirements that **clearly match the candidate’s actual experience**.
-           – DO NOT add, assume, or extrapolate skills, tools, or achievements that are not present in the Candidate Profile.
-           – If a requirement cannot be backed by evidence in the profile, it must be omitted or acknowledged as a learning goal.
-           – All examples must be directly traceable to what is already written in the Candidate Profile.
+           – DO NOT add, invent, assume, exaggerate, or extrapolate any skills, tools, technologies, or achievements.
+           – Use only what is explicitly found in the Candidate Profile JSON.
+           – If a job requirement cannot be supported with information from the profile, omit it or mention willingness to learn.
+           – All examples must be directly traceable to the data provided in the Candidate Profile.
          * Closing paragraph = polite call to action + signature “Sincerely, <Name>”.
 
       --------------------------------------------
