@@ -127,7 +127,10 @@ ${jobDescription}
          * Replace the token **[Current Date]** by **${today}**.
          * Address the company generically as “Hiring Manager”.
          * First paragraph = a crisp hook (max 2 sentences) tailored to the job.
-         * Body paragraphs = connect top 3-4 requirements from the **Job Description** to specific evidence in the **Candidate Profile** (no new facts).
+         * Body paragraphs = select 3–4 relevant job requirements that **clearly match the candidate’s actual experience**.
+           – DO NOT add, assume, or extrapolate skills, tools, or achievements that are not present in the Candidate Profile.
+           – If a requirement cannot be backed by evidence in the profile, it must be omitted or acknowledged as a learning goal.
+           – All examples must be directly traceable to what is already written in the Candidate Profile.
          * Closing paragraph = polite call to action + signature “Sincerely, <Name>”.
 
       --------------------------------------------
