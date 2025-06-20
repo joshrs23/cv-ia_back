@@ -107,7 +107,7 @@ ${jobDescription}
            – “Professional Headline” → 1 concise tagline (≤ 10 words) highlighting target role + 3-4 core technologie 
            – “Summary” → 3-4 lines: years of experience, relevant domain expertise, signature strengths, core strengths, top achievements.Tailor this section to match the specific job description provided.
            – “Skills” → comma-separated list; group by category if > 15 items (e.g., Languages, Frameworks, Cloud). 
-           - In “Professional Experience”, each role must follow **this exact format**:
+           - In “Professional Experience”, each role(* **DO NOT DROP** any role. ) must follow **this exact format**:
               <Job Title>
               <Company>, <location> (<Modality>) 
               <YYYY-MM – YYYY-MM | Present>
