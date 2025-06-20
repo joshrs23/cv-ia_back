@@ -105,15 +105,15 @@ ${jobDescription}
          * Use all these simple section headings: “personal information”,“Professional Headline”, “Summary”, “Skills”, “Professional Experience”, “Education”, “Awards”, “Languages”, “Projects”. 
            – “personal information” → include: Name, Email, Phone, Location, LinkedIn, GitHub (one per line), and put <tag name> : value
            – “Professional Headline” → 1 concise tagline (≤ 10 words) highlighting target role + 3-4 core technologie 
-           – “Summary” → 3-4 lines: years of experience, domain expertise, signature strengths, top achievements  
+           – “Summary” → 3-4 lines: years of experience, relevant domain expertise, signature strengths, core strengths, top achievements.Tailor this section to match the specific job description provided.
            – “Skills” → comma-separated list; group by category if > 15 items (e.g., Languages, Frameworks, Cloud). 
            - In “Professional Experience”, each role must follow **this exact format**:
               <Job Title>
               <Company>, <location> (<Modality>) 
               <YYYY-MM – YYYY-MM | Present>
-              - Bullet 1 (action → result, with metrics)
-              - Bullet 2
-              - Bullet n
+              - Bullet 1 (action → result, with metrics and quantify impact)
+              - Bullet 2: (use varied and impactful verbs to avoid repetition)
+              - Bullet n: (use varied and impactful verbs to avoid repetition)
               <Key Technologies>: tech1, tech2,..., techn 
    
          * Keep line length ≤ 90 chars.
