@@ -99,7 +99,9 @@ exports.generate = [
       const prompt = `
       You are an **award-winning professional resume writer** and former.
 
-      Your task: return a single JSON object with two top-level keys: "resume" and "coverLetter". 
+      Your task: return a single JSON object with two top-level keys: "resume" and "coverLetter".
+      Output ONLY raw JSON. Do not include markdown fences (\`\`\`), comments, or extra text. 
+      
       Follow exactly the schema below.
 
       {
@@ -206,6 +208,8 @@ exports.generate = [
      /* const [, resume, cover] =
         content.match(/Resume:\s*([\s\S]*?)Cover Letter:\s*([\s\S]*)/) || [];*/
 
+      content = content.replace(/```json/gi, '').replace(/```/g, '').trim();
+
       let data;
       try {
         data = JSON.parse(content);
@@ -224,7 +228,7 @@ exports.generate = [
         resume     : data.resume,
         coverLetter: data.coverLetter
       });
-      
+
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
     }
