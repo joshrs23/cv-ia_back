@@ -160,7 +160,8 @@ exports.generate = [
           "date": "${today}",
           "recipient": "Hiring Manager",
           "body": [
-            "Body paragraph 1: Hook paragraph (≤ 2 sentences)",
+            "Hook : Hook paragraph (≤ 2 sentences)"
+            "Body paragraph 1: link requirement → actual experience",
             "Body paragraph 2: link requirement → actual experience",
             "Body paragraph 3: optional, or willingness to learn"
           ],
