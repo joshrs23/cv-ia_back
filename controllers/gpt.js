@@ -168,17 +168,23 @@ exports.generate = [
         }
       }
 
-      Rules:
+      STRICT RULES:
       1. All text must be in English, ATS-compliant (plain text, no tables, no images).
-      2. Fill every field with information available in Candidate Profile JSON and Job Description.
+      2. Fill **every field with information available in Candidate Profile JSON** and Job Description.
       3. DO NOT hallucinate data not present.
       4. For professionalExperience: include all roles (do not drop any), keep exact dates, reverse chronological order; if same company appears with different dates, include both.
-      5. Responsibilities bullets: each must be "action → result", quantify impact when possible, vary verbs.
+      5. Responsibilities bullets: each must be "action → result", quantify impact when possible, vary verbs, do not invent new responsibilities, technologies, or results. 
       6. Professional Headline: ≤10 words, include target role + 3–4 core technologies.
       7. Summary: 3–4 lines, include years of experience, domain expertise, achievements, tailored to job.
-      8. Skills: group dynamically by categories into JSON {Category:[skills]}.
+      8. Skills: 
+        -group dynamically by categories into JSON {Category:[skills]}.
+        - Must only come from Candidate Profile JSON "skills".  
       9. Do not invent/exaggerate skills or experiences. If job requirement not covered, either omit or state willingness to learn.
-      10. Cover letter must be persuasive but only use candidate’s actual data.
+      10. Never drop, merge, or skip any role, project, education, award, or language.  
+      11. Cover letter:
+        - It must be persuasive but only use candidate’s actual data.
+        - Must reference only real data from Candidate Profile JSON.  
+        - If a job requirement is missing, mention “willingness to learn” instead of inventing. 
 
       Candidate Profile (JSON):
       \`\`\`json
