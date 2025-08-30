@@ -1,45 +1,3 @@
-/*const { OpenAI } = require('openai');
-const fetch      = require('node-fetch');
-const Users      = require('../models/users');
-const authenticate = require('../middlewares/authenticate');
-
-
-const openai = new OpenAI({ apiKey:process.env.OPENAI_API_KEY, fetch });
-
-exports.generate = [authenticate,async (req,res)=>{
-  try{
-    const { jobDescription } = req.body;
-    if (!jobDescription) return res.status(400).json({ success:false, message:'Job description required' });
-
-    const profile = await Users.findById(req.user.userId).select('-password');
-    const prompt = `
-      You are an expert resume writer. Based on the following candidate data and job description, generate::
-
-      1. "Resume:" – an ATS-compliant resume in English tailored to the job.
-      2. "Cover Letter:" – a persuasive and personalized cover letter in English.
-
-      Candidate Profile (JSON):
-      ${JSON.stringify(profile, null, 2)}
-
-      Job Description:
-      ${jobDescription}
-      `;
-
-    const completion = await openai.chat.completions.create({
-      model:'gpt-4o',
-      messages:[{ role:'user', content:prompt }]
-    });
-
-    const content = completion.choices[0].message.content;
-    const [_, resume, cover] = content.match(/Resume:\s*([\s\S]*?)Cover Letter:\s*([\s\S]*)/) || [];
-
-    res.json({ success:true, resume:resume?.trim()||'', coverLetter:cover?.trim()||'' });
-  }catch(err){
-    res.status(500).json({ success:false, message:err.message });
-  }
-}];
-*/
-// controllers/gpt.js
 // controllers/gpt.js
 const { Configuration, OpenAIApi } = require('openai'); // SDK 3.x
 const Users        = require('../models/users');
@@ -74,20 +32,8 @@ exports.generate = [
         day  : 'numeric'
       });
       /* Prompt mejorado */
+
       /*const prompt = `
-You are an expert resume writer. Using ALL the candidate data below (do NOT omit any experience, even if it has same company look if it has different date, if it has diferentdate date put it) and the job description, produce two blocks:
-
-1. "Resume:" – ATS-compliant, in English, tailored to the job. Show every role with exact dates.
-2. "Cover Letter:" – Persuasive, in English. Replace [Current Date] with today's date.
-
-Candidate Profile (JSON):
-${JSON.stringify(profile, null, 2)}
-
-Job Description:
-${jobDescription}
-      `;*/
-
-      const prompt = `
       You are an **award-winning professional resume writer** and former
       Fortune-500 recruiter.
 
@@ -148,6 +94,99 @@ ${jobDescription}
       """
 
       Remember: no HTML, no markdown bold (**). Output *only* the two requested blocks in the order specified.
+      `;*/
+
+      const prompt = `
+      You are an **award-winning professional resume writer** and former.
+
+      Your task: return a single JSON object with two top-level keys: "resume" and "coverLetter". 
+      Follow exactly the schema below.
+
+      {
+        "resume": {
+          "personalInformation": {
+            "name": "string",
+            "email": "string",
+            "phone": "string",
+            "location": "string",
+            "linkedin": "string",
+            "github": "string"
+          },
+          "professionalHeadline": "string (≤ 10 words, must include target role + 3–4 core technologies)",
+          "summary": "string (3–4 lines, ATS-compliant, tailored to job description)",
+          "skills": {
+            "CategoryName1": ["skill11","skill12,...,skill1n"],
+            "CategoryName2": ["skill21","skill22...,skill2n"],
+            ....,
+            "CategoryNamen": ["skilln1","skilln2...,skillnn"]
+          },
+          "professionalExperience": [
+            {
+              "title": "string",
+              "company": "string",
+              "location": "string",
+              "modality": "string",
+              "startDate": "YYYY-MM",
+              "endDate": "YYYY-MM | Present",
+              "responsibilities": [
+                "Bullet 1: action → quantified result",
+                "Bullet 2: varied impactful verb",
+                "Bullet n: follow action/result pattern"
+              ],
+              "technologies": ["string"]
+            }
+          ],
+          "education": [
+            {
+              "degree": "string",
+              "school": "string",
+              "location": "string",
+              "year": "YYYY"
+            }
+          ],
+          "awards": [
+            { "title": "string", "issuer": "string", "date": "YYYY", "details": "string" }
+          ],
+          "languages": [
+            { "name": "string", "level": "string" }
+          ],
+          "projects": [
+            { "name": "string", "role": "string", "technologies": "string", "description": "string", "date": "string" }
+          ]
+        },
+        "coverLetter": {
+          "date": "${today}",
+          "recipient": "Hiring Manager",
+          "body": [
+            "Body paragraph 1: Hook paragraph (≤ 2 sentences)",
+            "Body paragraph 2: link requirement → actual experience",
+            "Body paragraph 3: optional, or willingness to learn"
+          ],
+          "closing": "Sincerely, <Name>"
+        }
+      }
+
+      Rules:
+      1. All text must be in English, ATS-compliant (plain text, no tables, no images).
+      2. Fill every field with information available in Candidate Profile JSON and Job Description.
+      3. DO NOT hallucinate data not present.
+      4. For professionalExperience: include all roles (do not drop any), keep exact dates, reverse chronological order; if same company appears with different dates, include both.
+      5. Responsibilities bullets: each must be "action → result", quantify impact when possible, vary verbs.
+      6. Professional Headline: ≤10 words, include target role + 3–4 core technologies.
+      7. Summary: 3–4 lines, include years of experience, domain expertise, achievements, tailored to job.
+      8. Skills: group dynamically by categories into JSON {Category:[skills]}.
+      9. Do not invent/exaggerate skills or experiences. If job requirement not covered, either omit or state willingness to learn.
+      10. Cover letter must be persuasive but only use candidate’s actual data.
+
+      Candidate Profile (JSON):
+      \`\`\`json
+      ${JSON.stringify(profile, null, 2)}
+      \`\`\`
+
+      Job Description:
+      """
+      ${jobDescription}
+      """
       `;
 
 
@@ -164,14 +203,28 @@ ${jobDescription}
       content = content.replace(/\[Current Date\]/g, today);
 
       /* Separar Resume / Cover */
-      const [, resume, cover] =
-        content.match(/Resume:\s*([\s\S]*?)Cover Letter:\s*([\s\S]*)/) || [];
+     /* const [, resume, cover] =
+        content.match(/Resume:\s*([\s\S]*?)Cover Letter:\s*([\s\S]*)/) || [];*/
 
-      res.json({
+      let data;
+      try {
+        data = JSON.parse(content);
+      } catch (e) {
+        return res.status(500).json({ success:false, message:"Invalid JSON from AI", raw });
+      }
+
+      /*res.json({
         success    : true,
         resume     : resume?.trim()     || '',
         coverLetter: cover?.trim()      || ''
+      });*/
+
+      res.json({
+        success    : true,
+        resume     : data.resume,
+        coverLetter: data.coverLetter
       });
+      
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
     }
