@@ -210,7 +210,7 @@ exports.generate = [
       try {
         data = JSON.parse(content);
       } catch (e) {
-        return res.status(500).json({ success:false, message:"Invalid JSON from AI", raw });
+        return res.status(500).json({ success:false, message:"Invalid JSON from AI", data });
       }
 
       /*res.json({
