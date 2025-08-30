@@ -19,9 +19,12 @@
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.16.0",
+    "multer": "^2.0.1",
     "node-fetch": "^2.7.0",
-    "openai": "^5.5.1",
+    "openai": "^3.2.1",
+    "pdf-parse": "^1.1.1",
     "puppeteer": "^24.10.0",
-    "socket.io": "^4.8.1"
+    "socket.io": "^4.8.1",
+    "undici": "^7.10.0"
   }
 }
