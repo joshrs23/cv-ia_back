@@ -138,6 +138,10 @@ exports.generate = [
               "technologies": ["string"]
             }
           ],
+          "additionalExperience": [
+            "Title, Company – Location, YYYY–YYYY",
+            "Title, Company – Location, YYYY–YYYY"
+          ],
           "education": [
             {
               "degree": "string",
@@ -160,10 +164,10 @@ exports.generate = [
           "date": "${today}",
           "recipient": "Hiring Manager",
           "body": [
-            "Hook : Hook paragraph (≤ 2 sentences)"
-            "Body paragraph 1: link requirement → actual experience",
+            "Body paragraph 1 : Hook paragraph (≤ 2 sentences)"
             "Body paragraph 2: link requirement → actual experience",
-            "Body paragraph 3: optional, or willingness to learn"
+            "Body paragraph 3: link requirement → actual experience",
+            "Body paragraph 4: optional, or willingness to learn"
           ],
           "closing": "Sincerely, <Name>"
         }
@@ -173,7 +177,10 @@ exports.generate = [
       1. All text must be in English, ATS-compliant (plain text, no tables, no images).
       2. Fill **every field with information available in Candidate Profile JSON** and Job Description.
       3. DO NOT hallucinate data not present.
-      4. For professionalExperience: include all roles (do not drop any), keep exact dates, reverse chronological order; if same company appears with different dates, include both.
+      4. For professionalExperience:
+         – Include only the **4 most recent or most relevant roles** with full details (title, company, dates, responsibilities, technologies).  
+         – If there are more than 4 roles in the Candidate Profile, move the rest to "additionalExperience" using compact format: "Title, Company – Location, YYYY–YYYY".
+         – Keep exact dates, reverse chronological order. If same company appears twice with different dates, include both.
       5. Responsibilities bullets: each must be "action → result", quantify impact when possible, vary verbs, do not invent new responsibilities, technologies, or results. 
       6. Professional Headline: ≤10 words, include target role + 3–4 core technologies.
       7. Summary: 3–4 lines, include years of experience, domain expertise, achievements, tailored to job.
