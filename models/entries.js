@@ -21,11 +21,11 @@ const entrySchema = new mongoose.Schema({
     required: true
   },
   resume: {
-    type: String,
+    type:  mongoose.Schema.Types.Mixed,
     required: true
   },
   coverLetter: {
-    type: String,
+    type:  mongoose.Schema.Types.Mixed,
     required: true
   }
 }, { timestamps: true });
