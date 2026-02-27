@@ -2,12 +2,137 @@
 const { Configuration, OpenAIApi } = require('openai'); // SDK 3.x
 const Users        = require('../models/users');
 const authenticate = require('../middlewares/authenticate');
+const {
+  validateGenerationResult,
+  RETRY_PROMPT_TEMPLATE
+} = require('../utils/generationResult');
+const { logContractEvent } = require('../utils/contractLogger');
 
 /* ─── Instancia del cliente OpenAI ───────────────────────── */
 const configuration = new Configuration({
   apiKey: process.env.OPENAI_API_KEY
 });
 const openai = new OpenAIApi(configuration);
+
+async function requestStructuredGeneration(prompt, maxAttempts = 2, context = {}) {
+  const messages = [{ role: 'user', content: prompt }];
+  const userId = context.userId || 'unknown';
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const completion = await openai.createChatCompletion({
+      model: 'gpt-4o',
+      messages
+    });
+
+    let content = completion.data.choices[0].message.content || '';
+    content = content.replace(/```json/gi, '').replace(/```/g, '').trim();
+
+    let parsed;
+    try {
+      parsed = JSON.parse(content);
+    } catch (error) {
+      console.error('[gpt.generate] JSON parse failed', {
+        attempt,
+        message: error.message,
+        preview: content.slice(0, 500)
+      });
+      await logContractEvent('parse_fail', {
+        userId,
+        attempt,
+        maxAttempts,
+        message: error.message,
+        preview: content.slice(0, 500)
+      });
+
+      if (attempt === maxAttempts) {
+        await logContractEvent('final_fail', {
+          userId,
+          attempt,
+          maxAttempts,
+          message: 'Invalid JSON from AI after max retries',
+          preview: content.slice(0, 500)
+        });
+        return {
+          success: false,
+          message: 'Invalid JSON from AI',
+          content
+        };
+      }
+
+      messages.push({ role: 'assistant', content });
+      messages.push({
+        role: 'user',
+        content: RETRY_PROMPT_TEMPLATE.replace(
+          '{{validation_errors}}',
+          `JSON parse error: ${error.message}`
+        )
+      });
+      continue;
+    }
+
+    const validation = validateGenerationResult(parsed);
+    if (validation.valid) {
+      await logContractEvent('success', {
+        userId,
+        attempt,
+        maxAttempts,
+        schemaVersion: validation.data?.schemaVersion || '',
+        message: 'Contract validation passed'
+      });
+      return {
+        success: true,
+        data: validation.data
+      };
+    }
+
+    console.error('[gpt.generate] Contract validation failed', {
+      attempt,
+      errors: validation.errors,
+      preview: content.slice(0, 500)
+    });
+    await logContractEvent('validation_fail', {
+      userId,
+      attempt,
+      maxAttempts,
+      schemaVersion: parsed?.schemaVersion || '',
+      errors: validation.errors,
+      message: 'AI response failed strict-core contract',
+      preview: content.slice(0, 500)
+    });
+
+    if (attempt === maxAttempts) {
+      await logContractEvent('final_fail', {
+        userId,
+        attempt,
+        maxAttempts,
+        schemaVersion: parsed?.schemaVersion || '',
+        errors: validation.errors,
+        message: 'Contract validation failed after max retries',
+        preview: content.slice(0, 500)
+      });
+      return {
+        success: false,
+        message: 'AI response failed contract validation',
+        errors: validation.errors,
+        content
+      };
+    }
+
+    messages.push({ role: 'assistant', content });
+    messages.push({
+      role: 'user',
+      content: RETRY_PROMPT_TEMPLATE.replace(
+        '{{validation_errors}}',
+        validation.errors.join('\n')
+      )
+    });
+  }
+
+  return {
+    success: false,
+    message: 'AI generation failed unexpectedly'
+  };
+}
 
 /* ─── Controlador generate ───────────────────────────────── */
 exports.generate = [
@@ -99,12 +224,16 @@ exports.generate = [
       const prompt = `
       You are an **award-winning professional resume writer** and former.
 
-      Your task: return a single JSON object with two top-level keys: "resume" and "coverLetter".
+      Your task: return a single JSON object with three top-level keys: "schemaVersion", "resume", and "coverLetter".
       Output ONLY raw JSON. Do not include markdown fences (\`\`\`), comments, or extra text. 
+      The response must be valid JSON.parse(...) output and must satisfy the exact contract below.
+      Do not omit required fields. Use [] for empty arrays and "" for empty string fields when needed.
+      Do not add keys outside this structure.
       
       Follow exactly the schema below.
 
       {
+        "schemaVersion": "1.0",
         "resume": {
           "personalInformation": {
             "name": "string",
@@ -164,9 +293,9 @@ exports.generate = [
           "date": "${today}",
           "recipient": "Hiring Manager",
           "body": [
-            "Body paragraph 1 : Hook paragraph (≤ 2 sentences)"
-            "Body paragraph 2: link requirement → actual experience",
-            "Body paragraph 3: link requirement → actual experience",
+            "Body paragraph 1 : Hook paragraph (<= 2 sentences)",
+            "Body paragraph 2: link requirement -> actual experience",
+            "Body paragraph 3: link requirement -> actual experience",
             "Body paragraph 4: optional, or willingness to learn"
           ],
           "closing": "Sincerely, <Name>"
@@ -204,42 +333,19 @@ exports.generate = [
       ${jobDescription}
       """
       `;
-
-
-      /* Llamada a Chat Completion */
-      const completion = await openai.createChatCompletion({
-        model   : 'gpt-4o',
-        messages: [{ role: 'user', content: prompt }]
+      const generation = await requestStructuredGeneration(prompt, 2, {
+        userId: req.user.userId
       });
-
-      /* Extraer contenido */
-      let content = completion.data.choices[0].message.content;
-
-      /* Reemplazar [Current Date] */
-      content = content.replace(/\[Current Date\]/g, today);
-
-      /* Separar Resume / Cover */
-     /* const [, resume, cover] =
-        content.match(/Resume:\s*([\s\S]*?)Cover Letter:\s*([\s\S]*)/) || [];*/
-
-      content = content.replace(/```json/gi, '').replace(/```/g, '').trim();
-
-      let data;
-      try {
-        data = JSON.parse(content);
-      } catch (e) {
-        return res.status(500).json({ success:false, message:"Invalid JSON from AI", content });
+      if (!generation.success) {
+        return res.status(500).json(generation);
       }
 
-      /*res.json({
-        success    : true,
-        resume     : resume?.trim()     || '',
-        coverLetter: cover?.trim()      || ''
-      });*/
+      const data = generation.data;
 
       res.json({
-        success    : true,
-        resume     : data.resume,
+        success: true,
+        schemaVersion: data.schemaVersion,
+        resume: data.resume,
         coverLetter: data.coverLetter
       });
 
@@ -248,3 +354,6 @@ exports.generate = [
     }
   }
 ];
+
+
+

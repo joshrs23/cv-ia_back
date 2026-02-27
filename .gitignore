@@ -6,3 +6,4 @@ node_modules/
 
 # Ignorar archivos de registro
 *.log
+logs/
