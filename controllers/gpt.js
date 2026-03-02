@@ -7,6 +7,7 @@ const {
   RETRY_PROMPT_TEMPLATE
 } = require('../utils/generationResult');
 const { validateProfileImportResult } = require('../utils/profileImportResult');
+const { calculateProfileCompletion } = require('../utils/profileCompletion');
 const { logContractEvent } = require('../utils/contractLogger');
 
 /* ─── Instancia del cliente OpenAI ───────────────────────── */
@@ -243,6 +244,18 @@ exports.generate = [
 
       // Datos del usuario sin password
       const profile = await Users.findById(req.user.userId).select('-password');
+      const minCompletion = Number(process.env.MIN_PROFILE_COMPLETION_PERCENT || 50);
+      const profileCompletion = calculateProfileCompletion(profile || {});
+      if (profileCompletion.percent < minCompletion) {
+        return res.status(400).json({
+          success: false,
+          code: 'PROFILE_INCOMPLETE',
+          message: `Your profile is ${profileCompletion.percent}% complete. Minimum required is ${minCompletion}%.`,
+          profileCompletion,
+          minimumRequired: minCompletion
+        });
+      }
+
       const selectedLanguage = allowedLanguages.includes(outputLanguage)
         ? outputLanguage
         : (allowedLanguages.includes(profile?.cvLanguage) ? profile.cvLanguage : 'English');

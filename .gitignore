@@ -7,3 +7,6 @@ node_modules/
 # Ignorar archivos de registro
 *.log
 logs/
+
+package.json
+package-lock.json
