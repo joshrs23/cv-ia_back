@@ -53,6 +53,7 @@ const userSchema = new mongoose.Schema({
   phone:    { type: String, default: '' },
   location: { type: String, default: '' },
   about:    { type: String, default: '' },
+  cvLanguage: { type: String, enum: ['English', 'Spanish', 'French'], default: 'English' },
 
   skills:     { type: [String], default: [] },
   languages:  { type: [languageSchema], default: [] },

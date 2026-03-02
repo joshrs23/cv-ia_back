@@ -146,12 +146,12 @@ exports.generate = [
           .json({ success: false, message: 'Job description required' });
       }
       const allowedLanguages = ['English', 'Spanish', 'French'];
-      const selectedLanguage = allowedLanguages.includes(outputLanguage)
-        ? outputLanguage
-        : 'English';
 
       // Datos del usuario sin password
       const profile = await Users.findById(req.user.userId).select('-password');
+      const selectedLanguage = allowedLanguages.includes(outputLanguage)
+        ? outputLanguage
+        : (allowedLanguages.includes(profile?.cvLanguage) ? profile.cvLanguage : 'English');
 
 
       
