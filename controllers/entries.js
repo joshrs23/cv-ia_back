@@ -1,9 +1,18 @@
 const Entries = require('../models/entries');
 const Users = require('../models/users');
+const { validateGenerationResult } = require('../utils/generationResult');
 const ALLOWED_CV_LANGUAGES = ['English', 'Spanish', 'French'];
 
 function sanitizeCvLanguage(value) {
   return ALLOWED_CV_LANGUAGES.includes(value) ? value : 'English';
+}
+
+async function findOwnedEntry(entryId, userId) {
+  const entry = await Entries.findById(entryId);
+  if (!entry || entry.userId.toString() !== userId) {
+    return null;
+  }
+  return entry;
 }
 
 exports.addEntry = async (req, res) => {
@@ -48,6 +57,58 @@ exports.deleteEntry = async (req, res) => {
     }
     await entry.deleteOne();
     res.json({ success: true, message: 'Entry deleted' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Error: ' + error.message });
+  }
+};
+
+exports.getEntryById = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const entry = await findOwnedEntry(id, req.user.userId);
+    if (!entry) {
+      return res.status(403).json({ success: false, message: 'Unauthorized or entry not found' });
+    }
+    res.json({ success: true, entry });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Error: ' + error.message });
+  }
+};
+
+exports.updateEntry = async (req, res) => {
+  try {
+    const { id, company, position, resume, coverLetter, cvLanguage } = req.body;
+    if (!id || !resume || !coverLetter) {
+      return res.status(400).json({ success: false, message: 'id, resume and coverLetter are required.' });
+    }
+
+    const entry = await findOwnedEntry(id, req.user.userId);
+    if (!entry) {
+      return res.status(403).json({ success: false, message: 'Unauthorized or entry not found' });
+    }
+
+    const validation = validateGenerationResult({
+      schemaVersion: '1.0',
+      resume,
+      coverLetter
+    });
+
+    if (!validation.valid) {
+      return res.status(400).json({
+        success: false,
+        message: 'Updated content does not match expected contract.',
+        errors: validation.errors
+      });
+    }
+
+    entry.resume = validation.data.resume;
+    entry.coverLetter = validation.data.coverLetter;
+    entry.company = company || entry.company;
+    entry.position = position || entry.position;
+    entry.cvLanguage = sanitizeCvLanguage(cvLanguage || entry.cvLanguage);
+
+    await entry.save();
+    res.json({ success: true, entry });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Error: ' + error.message });
   }
