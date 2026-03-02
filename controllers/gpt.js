@@ -240,6 +240,17 @@ exports.generate = [
           .status(400)
           .json({ success: false, message: 'Job description required' });
       }
+      const trimmedJobDescription = String(jobDescription).trim();
+      const minJobDescriptionLength = Number(process.env.MIN_JOB_DESCRIPTION_LENGTH || 400);
+      if (trimmedJobDescription.length < minJobDescriptionLength) {
+        return res.status(400).json({
+          success: false,
+          code: 'JOB_DESCRIPTION_TOO_SHORT',
+          message: `Job description must be at least ${minJobDescriptionLength} characters. Current length: ${trimmedJobDescription.length}.`,
+          minimumRequired: minJobDescriptionLength,
+          currentLength: trimmedJobDescription.length
+        });
+      }
       const allowedLanguages = ['English', 'Spanish', 'French'];
 
       // Datos del usuario sin password
@@ -378,7 +389,7 @@ exports.generate = [
 
       Job Description:
       """
-      ${jobDescription}
+      ${trimmedJobDescription}
       """
       `;
       const generation = await requestStructuredGeneration(prompt, 2, {
