@@ -21,7 +21,7 @@ app.use(express.json());
 const corsOptions = {
     origin: '*', // Reemplaza con el origen de tu frontend
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
-    //credentials: true,
+    credentials: false,
     optionsSuccessStatus: 204
 };
 
