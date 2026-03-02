@@ -139,12 +139,16 @@ exports.generate = [
   authenticate,
   async (req, res) => {
     try {
-      const { jobDescription } = req.body;
+      const { jobDescription, outputLanguage } = req.body;
       if (!jobDescription) {
         return res
           .status(400)
           .json({ success: false, message: 'Job description required' });
       }
+      const allowedLanguages = ['English', 'Spanish', 'French'];
+      const selectedLanguage = allowedLanguages.includes(outputLanguage)
+        ? outputLanguage
+        : 'English';
 
       // Datos del usuario sin password
       const profile = await Users.findById(req.user.userId).select('-password');
@@ -161,6 +165,7 @@ exports.generate = [
       You are an **award-winning professional resume writer** and former.
 
       Your task: return a single JSON object with three top-level keys: "schemaVersion", "resume", and "coverLetter".
+      Language requirement: return all textual content in ${selectedLanguage}. This requirement overrides any default language mentions.
       Output ONLY raw JSON. Do not include markdown fences (\`\`\`), comments, or extra text. 
       The response must be valid JSON.parse(...) output and must satisfy the exact contract below.
       Do not omit required fields. Use [] for empty arrays and "" for empty string fields when needed.
