@@ -1,9 +1,14 @@
 const Entries = require('../models/entries');
 const Users = require('../models/users');
+const ALLOWED_CV_LANGUAGES = ['English', 'Spanish', 'French'];
+
+function sanitizeCvLanguage(value) {
+  return ALLOWED_CV_LANGUAGES.includes(value) ? value : 'English';
+}
 
 exports.addEntry = async (req, res) => {
   try {
-    const { company, position, jobDescription, resume, coverLetter } = req.body;
+    const { company, position, jobDescription, resume, coverLetter, cvLanguage } = req.body;
     if (!company || !position || !jobDescription || !resume || !coverLetter) {
       return res.status(400).json({ success: false, message: 'All fields are required.' });
     }
@@ -14,7 +19,8 @@ exports.addEntry = async (req, res) => {
       position,
       jobDescription,
       resume,
-      coverLetter
+      coverLetter,
+      cvLanguage: sanitizeCvLanguage(cvLanguage)
     });
 
     await entry.save();

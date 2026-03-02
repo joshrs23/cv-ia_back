@@ -27,6 +27,11 @@ const entrySchema = new mongoose.Schema({
   coverLetter: {
     type:  mongoose.Schema.Types.Mixed,
     required: true
+  },
+  cvLanguage: {
+    type: String,
+    enum: ['English', 'Spanish', 'French'],
+    default: 'English'
   }
 }, { timestamps: true });
 
