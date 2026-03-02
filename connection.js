@@ -16,10 +16,20 @@ const gptRoutes = require('./routes/gpt');
 // Middleware para parsear JSON en solicitudes
 app.use(express.json());
 
+const allowedOrigins = [
+  'https://my-cv-ai.web.app',
+  'https://my-cv-ai.firebaseapp.com'
+  // si luego usas dominio propio, agrégalo aquí
+];
 //app.use(cors());
 // Configuración de CORS
 const corsOptions = {
-    origin: '*', // Reemplaza con el origen de tu frontend
+    //origin: '*', // Reemplaza con el origen de tu frontend
+    origin: function (origin, callback) {
+        // Permite requests sin origin (curl/postman) y los de la lista
+        if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+        return callback(new Error('Not allowed by CORS: ' + origin));
+    },
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: false,
     optionsSuccessStatus: 204
@@ -27,11 +37,11 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 
-app.use((req, res, next) => {
+/*app.use((req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
     res.header('Access-Control-Allow-Headers', '*');
     next();
-});
+});*/
 
 //user
 app.use('/api/users', userRoutes);
