@@ -7,6 +7,7 @@ const path         = require('path');
 const fs           = require('fs');
 const mammoth      = require('mammoth');
 const { extractProfileFromCvText } = require('./gpt');
+const { calculateProfileCompletion } = require('../utils/profileCompletion');
 const ALLOWED_CV_LANGUAGES = ['English', 'Spanish', 'French'];
 
 function sanitizeCvLanguage(value) {
@@ -191,11 +192,19 @@ exports.register = async (req,res)=>{
       cvLanguage: sanitizeCvLanguage(cvLanguage)
     });
     const token = jwt.sign({ userId:user._id }, process.env.JWT_SECRET);
+    const profileCompletion = calculateProfileCompletion(user);
 
     res.json({
       success:true,
       token,
-      user:{ id:user._id, name:user.name, email:user.email, cvLanguage: user.cvLanguage || 'English' }
+      user:{
+        id:user._id,
+        name:user.name,
+        email:user.email,
+        cvLanguage: user.cvLanguage || 'English',
+        profileCompletion
+      },
+      profileCompletion
     });
   }catch(err){
     res.status(500).json({ success:false, message:'Error: '+err.message });
@@ -216,10 +225,18 @@ exports.login = async (req,res)=>{
       return res.json({ success:false, message:'Incorrect password' });
 
     const token = jwt.sign({ userId:user._id }, process.env.JWT_SECRET);
+    const profileCompletion = calculateProfileCompletion(user);
     res.json({
       success:true,
       token,
-      user:{ id:user._id, name:user.name, email:user.email, cvLanguage: user.cvLanguage || 'English' }
+      user:{
+        id:user._id,
+        name:user.name,
+        email:user.email,
+        cvLanguage: user.cvLanguage || 'English',
+        profileCompletion
+      },
+      profileCompletion
     });
   }catch(err){
     res.status(500).json({ success:false, message:'Error: '+err.message });
@@ -231,7 +248,8 @@ exports.getProfile = [authenticate, async (req,res)=>{
   try{
     const user = await Users.findById(req.user.userId).select('-password');
     if(!user) return res.json({ success:false, message:'User not found' });
-    res.json({ success:true, user });
+    const profileCompletion = calculateProfileCompletion(user);
+    res.json({ success:true, user, profileCompletion });
   }catch(err){
     res.status(500).json({ success:false, message:'Error: '+err.message });
   }
