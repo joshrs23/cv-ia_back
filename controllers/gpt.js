@@ -6,6 +6,7 @@ const {
   validateGenerationResult,
   RETRY_PROMPT_TEMPLATE
 } = require('../utils/generationResult');
+const { validateProfileImportResult } = require('../utils/profileImportResult');
 const { logContractEvent } = require('../utils/contractLogger');
 
 /* ─── Instancia del cliente OpenAI ───────────────────────── */
@@ -133,6 +134,99 @@ async function requestStructuredGeneration(prompt, maxAttempts = 2, context = {}
     message: 'AI generation failed unexpectedly'
   };
 }
+
+async function requestStructuredProfileImport(rawText, maxAttempts = 2) {
+  const basePrompt = `
+You are a strict profile data extractor.
+Return ONLY raw JSON (no markdown, no comments).
+
+Extract and normalize profile data from the CV text into this exact schema:
+{
+  "schemaVersion": "1.0",
+  "linkedin": "string",
+  "github": "string",
+  "phone": "string",
+  "location": "string",
+  "about": "string",
+  "skills": ["string"],
+  "languages": [{ "name": "string", "level": "A1|A2|B1|B2|C1|C2|Native" }],
+  "experiences": [
+    {
+      "title": "string",
+      "company": "string",
+      "startDate": "YYYY-MM",
+      "endDate": "YYYY-MM|Present|",
+      "isCurrent": false,
+      "location": "string",
+      "modality": "On-site|Remote|Hybrid",
+      "description": "string",
+      "technologies": ["string"],
+      "achievements": ["string"]
+    }
+  ],
+  "educations": [{ "school": "string", "degree": "string", "year": "string", "location": "string" }],
+  "projects": [{ "name": "string", "role": "string", "technologies": "string", "description": "string", "date": "string" }],
+  "awards": [{ "title": "string", "issuer": "string", "date": "string", "details": "string" }]
+}
+
+Rules:
+- Do not invent facts.
+- Use empty string/[] when unknown.
+- Keep dates as YYYY-MM when possible.
+- For current roles use "Present" and isCurrent=true.
+
+CV text:
+"""
+${rawText}
+"""
+`;
+
+  const messages = [{ role: 'user', content: basePrompt }];
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const completion = await openai.createChatCompletion({
+      model: 'gpt-4o',
+      messages
+    });
+    let content = completion.data.choices[0].message.content || '';
+    content = content.replace(/```json/gi, '').replace(/```/g, '').trim();
+
+    let parsed;
+    try {
+      parsed = JSON.parse(content);
+    } catch (error) {
+      if (attempt === maxAttempts) {
+        return { success: false, message: `Import JSON parse failed: ${error.message}` };
+      }
+      messages.push({ role: 'assistant', content });
+      messages.push({
+        role: 'user',
+        content: `Your last response was invalid JSON: ${error.message}. Return only valid JSON for the exact schema.`
+      });
+      continue;
+    }
+
+    const validation = validateProfileImportResult(parsed);
+    if (validation.valid) {
+      return { success: true, data: validation.data };
+    }
+
+    if (attempt === maxAttempts) {
+      return { success: false, message: 'Import result failed contract validation.', errors: validation.errors };
+    }
+    messages.push({ role: 'assistant', content });
+    messages.push({
+      role: 'user',
+      content: `Your JSON failed validation. Fix strictly and return only valid JSON.\n${validation.errors.join('\n')}`
+    });
+  }
+
+  return { success: false, message: 'Unexpected profile import failure.' };
+}
+
+exports.extractProfileFromCvText = async (rawText, maxAttempts = 2) => {
+  return requestStructuredProfileImport(rawText, maxAttempts);
+};
 
 /* ─── Controlador generate ───────────────────────────────── */
 exports.generate = [

@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Profile Import Result v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "linkedin",
+    "github",
+    "phone",
+    "location",
+    "about",
+    "skills",
+    "languages",
+    "experiences",
+    "educations",
+    "projects",
+    "awards"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "linkedin": {
+      "type": "string"
+    },
+    "github": {
+      "type": "string"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "location": {
+      "type": "string"
+    },
+    "about": {
+      "type": "string"
+    },
+    "skills": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "level"],
+        "properties": {
+          "name": { "type": "string" },
+          "level": { "type": "string" }
+        }
+      }
+    },
+    "experiences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "company",
+          "startDate",
+          "endDate",
+          "isCurrent",
+          "location",
+          "modality",
+          "description",
+          "technologies",
+          "achievements"
+        ],
+        "properties": {
+          "title": { "type": "string" },
+          "company": { "type": "string" },
+          "startDate": { "type": "string" },
+          "endDate": { "type": "string" },
+          "isCurrent": { "type": "boolean" },
+          "location": { "type": "string" },
+          "modality": { "type": "string" },
+          "description": { "type": "string" },
+          "technologies": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "achievements": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "educations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["school", "degree", "year", "location"],
+        "properties": {
+          "school": { "type": "string" },
+          "degree": { "type": "string" },
+          "year": { "type": "string" },
+          "location": { "type": "string" }
+        }
+      }
+    },
+    "projects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "role", "technologies", "description", "date"],
+        "properties": {
+          "name": { "type": "string" },
+          "role": { "type": "string" },
+          "technologies": { "type": "string" },
+          "description": { "type": "string" },
+          "date": { "type": "string" }
+        }
+      }
+    },
+    "awards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "issuer", "date", "details"],
+        "properties": {
+          "title": { "type": "string" },
+          "issuer": { "type": "string" },
+          "date": { "type": "string" },
+          "details": { "type": "string" }
+        }
+      }
+    }
+  }
+}
