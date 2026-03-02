@@ -20,7 +20,7 @@ app.use(express.json());
 // Configuración de CORS
 const corsOptions = {
     origin: '*', // Reemplaza con el origen de tu frontend
-    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
     optionsSuccessStatus: 204
 };
