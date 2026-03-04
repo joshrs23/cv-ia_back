@@ -352,10 +352,10 @@ exports.generate = [
           "date": "${today}",
           "recipient": "Hiring Manager",
           "body": [
-            "Body paragraph 1 : Hook paragraph (<= 2 sentences)",
-            "Body paragraph 2: link requirement -> actual experience",
-            "Body paragraph 3: link requirement -> actual experience",
-            "Body paragraph 4: optional, or willingness to learn"
+            "Body paragraph 1 : Hook paragraph (2 sentences)",
+            "Body paragraph 2: link requirement -> actual experience (2 sentences)",
+            "Body paragraph 3: link requirement -> actual experience (2 sentences)",
+            "Body paragraph 4: willingness to learn + current availability + professional closing (no invented facts)."
           ],
           "closing": "Sincerely, <Name>"
         }
