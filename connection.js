@@ -35,7 +35,7 @@ const corsOptions = {
     optionsSuccessStatus: 204
 };
 
-//app.use(cors(corsOptions));
+//app.use(cors(corsOptions));//puse cors en virtualhost
 
 /*app.use((req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
