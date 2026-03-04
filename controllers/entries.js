@@ -41,7 +41,7 @@ exports.addEntry = async (req, res) => {
 
 exports.getEntries = async (req, res) => {
   try {
-    const entries = await Entries.find({ userId: req.user.userId });
+    const entries = await Entries.find({ userId: req.user.userId }).sort({ createdAt: -1 });
     res.json({ success: true, entries });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Error: ' + error.message });
