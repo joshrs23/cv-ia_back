@@ -288,6 +288,7 @@ exports.generate = [
       The response must be valid JSON.parse(...) output and must satisfy the exact contract below.
       Do not omit required fields. Use [] for empty arrays and "" for empty string fields when needed.
       Do not add keys outside this structure.
+      Use plain punctuation and avoid special symbols (for example: →, ⇒, •, ✓, em dash).
       
       Follow exactly the schema below.
 
