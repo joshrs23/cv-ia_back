@@ -356,7 +356,7 @@ exports.generate = [
             "Body paragraph 1 : Hook paragraph (2 sentences)",
             "Body paragraph 2: link requirement -> actual experience (2 sentences)",
             "Body paragraph 3: link requirement -> actual experience (2 sentences)",
-            "Body paragraph 4: willingness to learn + current availability + professional closing (no invented facts)."
+            "Body paragraph 4: willingness to learn + current availability (no invented facts)."
           ],
           "closing": "Sincerely, <Name>"
         }
