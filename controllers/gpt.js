@@ -379,9 +379,12 @@ exports.generate = [
       9. Do not invent/exaggerate skills or experiences. If job requirement not covered, either omit or state willingness to learn.
       10. Never drop, merge, or skip any role, project, education, award, or language.  
       11. Cover letter:
+        - In coverLetter.body, do not include labels such as "Body paragraph 1/2/3/4"; return only natural paragraph text.
         - It must be persuasive but only use candidate’s actual data.
         - Must reference only real data from Candidate Profile JSON.  
         - If a job requirement is missing, mention “willingness to learn” instead of inventing. 
+
+      12. Use proper capitalization for company names (avoid all-lowercase formatting).
 
       Candidate Profile (JSON):
       \`\`\`json
@@ -414,6 +417,9 @@ exports.generate = [
     }
   }
 ];
+
+
+
 
 
 
