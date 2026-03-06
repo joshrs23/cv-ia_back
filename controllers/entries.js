@@ -7,6 +7,31 @@ function sanitizeCvLanguage(value) {
   return ALLOWED_CV_LANGUAGES.includes(value) ? value : 'English';
 }
 
+function normalizeWhitespace(value) {
+  return String(value || '').trim().replace(/\s+/g, ' ');
+}
+
+function capitalizeAlphaSequence(sequence) {
+  return sequence.charAt(0).toUpperCase() + sequence.slice(1).toLowerCase();
+}
+
+function normalizeToken(token) {
+  const clean = normalizeWhitespace(token);
+  if (!clean) return '';
+
+  // Keep already-uppercase acronyms (e.g., IBM, QA, R&D).
+  if (/^[A-Z0-9&.+]{2,}$/.test(clean)) return clean;
+
+  // Capitalize alphabetic runs while preserving separators/digits.
+  return clean.replace(/[A-Za-z]+/g, capitalizeAlphaSequence);
+}
+
+function normalizeCompanyOrPosition(value) {
+  const normalized = normalizeWhitespace(value);
+  if (!normalized) return '';
+  return normalized.split(' ').map(normalizeToken).join(' ');
+}
+
 async function findOwnedEntry(entryId, userId) {
   const entry = await Entries.findById(entryId);
   if (!entry || entry.userId.toString() !== userId) {
@@ -18,14 +43,16 @@ async function findOwnedEntry(entryId, userId) {
 exports.addEntry = async (req, res) => {
   try {
     const { company, position, jobDescription, resume, coverLetter, cvLanguage } = req.body;
-    if (!company || !position || !jobDescription || !resume || !coverLetter) {
+    const normalizedCompany = normalizeCompanyOrPosition(company);
+    const cleanPosition = normalizeWhitespace(position);
+    if (!normalizedCompany || !cleanPosition || !jobDescription || !resume || !coverLetter) {
       return res.status(400).json({ success: false, message: 'All fields are required.' });
     }
 
     const entry = new Entries({
       userId: req.user.userId,
-      company,
-      position,
+      company: normalizedCompany,
+      position: cleanPosition,
       jobDescription,
       resume,
       coverLetter,
@@ -103,8 +130,12 @@ exports.updateEntry = async (req, res) => {
 
     entry.resume = validation.data.resume;
     entry.coverLetter = validation.data.coverLetter;
-    entry.company = company || entry.company;
-    entry.position = position || entry.position;
+    if (typeof company === 'string' && company.trim()) {
+      entry.company = normalizeCompanyOrPosition(company);
+    }
+    if (typeof position === 'string' && position.trim()) {
+      entry.position = normalizeWhitespace(position);
+    }
     entry.cvLanguage = sanitizeCvLanguage(cvLanguage || entry.cvLanguage);
 
     await entry.save();
