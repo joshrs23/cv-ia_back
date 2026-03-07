@@ -234,7 +234,7 @@ exports.generate = [
   authenticate,
   async (req, res) => {
     try {
-      const { jobDescription, outputLanguage } = req.body;
+      const { jobDescription, outputLanguage, translateJobTitles } = req.body;
       if (!jobDescription) {
         return res
           .status(400)
@@ -270,6 +270,9 @@ exports.generate = [
       const selectedLanguage = allowedLanguages.includes(outputLanguage)
         ? outputLanguage
         : (allowedLanguages.includes(profile?.cvLanguage) ? profile.cvLanguage : 'English');
+      const translateJobTitlesInstruction = (translateJobTitles === true)
+        ? 'Translate job titles to the selected language, but keep company names unchanged.'
+        : '';
 
 
       
@@ -289,6 +292,7 @@ exports.generate = [
       Do not omit required fields. Use [] for empty arrays and "" for empty string fields when needed.
       Do not add keys outside this structure.
       Use plain punctuation and avoid special symbols (for example: →, ⇒, •, ✓, em dash).
+      ${translateJobTitlesInstruction}
       
       Follow exactly the schema below.
 
