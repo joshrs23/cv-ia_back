@@ -1,4 +1,3 @@
-const jwt          = require('jsonwebtoken');
 const Users        = require('../models/users');
 const authenticate = require('../middlewares/authenticate');
 const pdfParse     = require('pdf-parse');
@@ -8,6 +7,22 @@ const fs           = require('fs');
 const mammoth      = require('mammoth');
 const { extractProfileFromCvText } = require('./gpt');
 const { calculateProfileCompletion } = require('../utils/profileCompletion');
+const RefreshSessions = require('../models/refreshSessions');
+const {
+  ACCESS_TOKEN_TTL,
+  clearRefreshCookie,
+  createAccessToken,
+  createRefreshSession,
+  findActiveRefreshSession,
+  findRefreshSessionByHash,
+  generateRefreshToken,
+  getClientType,
+  getRefreshTokenFromRequest,
+  hashRefreshToken,
+  revokeRefreshSession,
+  setRefreshCookie
+} = require('../utils/sessionTokens');
+const { logAuthEvent } = require('../utils/authLogger');
 const ALLOWED_CV_LANGUAGES = ['English', 'Spanish', 'French'];
 
 function sanitizeCvLanguage(value) {
@@ -175,10 +190,55 @@ function applyImportedProfile(user, imported) {
   user.ftime = false;
 }
 
+function getRequestIp(req) {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (Array.isArray(forwarded)) return forwarded[0] || '';
+  if (typeof forwarded === 'string') return forwarded.split(',')[0].trim();
+  return req.ip || req.connection?.remoteAddress || '';
+}
+
+async function issueSessionResponse(req, res, user, profileCompletion, clientType) {
+  const accessToken = createAccessToken(user);
+  const refreshToken = generateRefreshToken();
+  await createRefreshSession({
+    userId: user._id,
+    refreshToken,
+    clientType,
+    userAgent: req.headers['user-agent'],
+    ipAddress: getRequestIp(req)
+  });
+
+  if (clientType === 'web') {
+    setRefreshCookie(res, refreshToken);
+  }
+
+  await logAuthEvent('session_issued', {
+    userId: String(user._id),
+    clientType
+  });
+
+  return {
+    success: true,
+    token: accessToken,
+    accessToken,
+    accessTokenExpiresIn: ACCESS_TOKEN_TTL,
+    ...(clientType === 'mobile' ? { refreshToken } : {}),
+    user: {
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      cvLanguage: user.cvLanguage || 'English',
+      profileCompletion
+    },
+    profileCompletion
+  };
+}
+
 // ── REGISTER ───────────────────────────────────────────────────
 exports.register = async (req,res)=>{
   try{
     const { name, email, password, cvLanguage } = req.body;
+    const clientType = getClientType(req);
     if(!name||!email||!password)
       return res.status(400).json({ success:false, message:'All fields required' });
 
@@ -191,22 +251,13 @@ exports.register = async (req,res)=>{
       password,
       cvLanguage: sanitizeCvLanguage(cvLanguage)
     });
-    const token = jwt.sign({ userId:user._id }, process.env.JWT_SECRET);
     const profileCompletion = calculateProfileCompletion(user);
-
-    res.json({
-      success:true,
-      token,
-      user:{
-        id:user._id,
-        name:user.name,
-        email:user.email,
-        cvLanguage: user.cvLanguage || 'English',
-        profileCompletion
-      },
-      profileCompletion
-    });
+    res.json(await issueSessionResponse(req, res, user, profileCompletion, clientType));
   }catch(err){
+    await logAuthEvent('register_failed', {
+      email: req.body?.email || '',
+      message: err.message
+    });
     res.status(500).json({ success:false, message:'Error: '+err.message });
   }
 };
@@ -215,33 +266,154 @@ exports.register = async (req,res)=>{
 exports.login = async (req,res)=>{
   try{
     const { email, password } = req.body;
+    const clientType = getClientType(req);
     if(!email||!password)
       return res.status(400).json({ success:false, message:'Email and password required' });
 
     const user = await Users.findOne({ email }).select('+password');
-    if(!user||!user.active) return res.json({ success:false, message:'Invalid credentials' });
+    if(!user||!user.active) {
+      await logAuthEvent('login_invalid_credentials', { email });
+      return res.json({ success:false, message:'Invalid credentials' });
+    }
 
-    if(!await user.comparePassword(password))
+    if(!await user.comparePassword(password)) {
+      await logAuthEvent('login_invalid_password', { email, userId: String(user._id) });
       return res.json({ success:false, message:'Incorrect password' });
+    }
 
-    const token = jwt.sign({ userId:user._id }, process.env.JWT_SECRET);
     const profileCompletion = calculateProfileCompletion(user);
-    res.json({
-      success:true,
-      token,
-      user:{
-        id:user._id,
-        name:user.name,
-        email:user.email,
-        cvLanguage: user.cvLanguage || 'English',
-        profileCompletion
-      },
-      profileCompletion
-    });
+    res.json(await issueSessionResponse(req, res, user, profileCompletion, clientType));
   }catch(err){
+    await logAuthEvent('login_failed', {
+      email: req.body?.email || '',
+      message: err.message
+    });
     res.status(500).json({ success:false, message:'Error: '+err.message });
   }
 };
+
+exports.refreshSession = async (req, res) => {
+  try {
+    const clientType = getClientType(req);
+    const rawRefreshToken = getRefreshTokenFromRequest(req);
+    if (!rawRefreshToken) {
+      clearRefreshCookie(res);
+      await logAuthEvent('refresh_missing_token', { clientType });
+      return res.status(401).json({ success: false, message: 'Refresh token required' });
+    }
+
+    const { session, tokenHash } = await findActiveRefreshSession(rawRefreshToken);
+    if (!session) {
+      const knownSession = await findRefreshSessionByHash(tokenHash);
+      if (knownSession) {
+        await logAuthEvent('refresh_token_reuse_detected', {
+          userId: String(knownSession.userId),
+          clientType
+        });
+        await RefreshSessions.updateMany(
+          { userId: knownSession.userId, revokedAt: null },
+          { $set: { revokedAt: new Date() } }
+        );
+      } else {
+        await logAuthEvent('refresh_invalid_token', { clientType });
+      }
+      clearRefreshCookie(res);
+      return res.status(401).json({ success: false, message: 'Refresh token invalid or expired' });
+    }
+
+    const user = await Users.findById(session.userId).select('-password');
+    if (!user || !user.active) {
+      await revokeRefreshSession(session);
+      clearRefreshCookie(res);
+      await logAuthEvent('refresh_user_unavailable', {
+        userId: String(session.userId),
+        clientType
+      });
+      return res.status(401).json({ success: false, message: 'User not available for refresh' });
+    }
+
+    const nextRefreshToken = generateRefreshToken();
+    const nextTokenHash = hashRefreshToken(nextRefreshToken);
+    await revokeRefreshSession(session, nextTokenHash);
+    await createRefreshSession({
+      userId: user._id,
+      refreshToken: nextRefreshToken,
+      clientType,
+      userAgent: req.headers['user-agent'],
+      ipAddress: getRequestIp(req)
+    });
+
+    const accessToken = createAccessToken(user);
+    if (clientType === 'web') {
+      setRefreshCookie(res, nextRefreshToken);
+    }
+
+    await logAuthEvent('refresh_success', {
+      userId: String(user._id),
+      clientType
+    });
+
+    return res.json({
+      success: true,
+      token: accessToken,
+      accessToken,
+      accessTokenExpiresIn: ACCESS_TOKEN_TTL,
+      ...(clientType === 'mobile' ? { refreshToken: nextRefreshToken } : {})
+    });
+  } catch (err) {
+    clearRefreshCookie(res);
+    await logAuthEvent('refresh_failed', {
+      clientType: getClientType(req),
+      message: err.message
+    });
+    res.status(500).json({ success: false, message: 'Error: ' + err.message });
+  }
+};
+
+exports.logout = async (req, res) => {
+  try {
+    const rawRefreshToken = getRefreshTokenFromRequest(req);
+    if (rawRefreshToken) {
+      const { session } = await findActiveRefreshSession(rawRefreshToken);
+      if (session) await revokeRefreshSession(session);
+      if (session) {
+        await logAuthEvent('logout_success', {
+          userId: String(session.userId),
+          clientType: getClientType(req)
+        });
+      }
+    }
+    clearRefreshCookie(res);
+    return res.json({ success: true, message: 'Session closed' });
+  } catch (err) {
+    clearRefreshCookie(res);
+    await logAuthEvent('logout_failed', {
+      clientType: getClientType(req),
+      message: err.message
+    });
+    res.status(500).json({ success: false, message: 'Error: ' + err.message });
+  }
+};
+
+exports.logoutAll = [authenticate, async (req, res) => {
+  try {
+    await RefreshSessions.updateMany(
+      { userId: req.user.userId, revokedAt: null },
+      { $set: { revokedAt: new Date() } }
+    );
+    clearRefreshCookie(res);
+    await logAuthEvent('logout_all_success', {
+      userId: String(req.user.userId)
+    });
+    res.json({ success: true, message: 'All sessions closed' });
+  } catch (err) {
+    await logAuthEvent('logout_all_failed', {
+      userId: String(req.user.userId),
+      message: err.message
+    });
+    res.status(500).json({ success: false, message: 'Error: ' + err.message });
+  }
+}];
 
 // ── GET PROFILE ────────────────────────────────────────────────
 exports.getProfile = [authenticate, async (req,res)=>{

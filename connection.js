@@ -8,6 +8,7 @@ require('./models/db');
 const { Server } = require('socket.io');
 
 const app = express();
+app.set('trust proxy', 1);
 
 const userRoutes = require('./routes/users');
 const entryRoutes = require('./routes/entries');
@@ -31,11 +32,11 @@ const corsOptions = {
         return callback(new Error('Not allowed by CORS: ' + origin));
     },
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
-    credentials: false,
+    credentials: true,
     optionsSuccessStatus: 204
 };
 
-//app.use(cors(corsOptions));//puse cors en virtualhost
+//app.use(cors(corsOptions));
 
 /*app.use((req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
