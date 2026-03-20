@@ -22,7 +22,7 @@ const allowedOrigins = [
   'https://my-cv-ai.firebaseapp.com'
   // si luego usas dominio propio, agrégalo aquí
 ];
-//app.use(cors());
+
 // Configuración de CORS
 const corsOptions = {
     //origin: '*', // Reemplaza con el origen de tu frontend
@@ -36,13 +36,11 @@ const corsOptions = {
     optionsSuccessStatus: 204
 };
 
-//app.use(cors(corsOptions));
+app.use(cors(corsOptions));
 
-/*app.use((req, res, next) => {
-    res.header('Access-Control-Allow-Origin', '*');
-    res.header('Access-Control-Allow-Headers', '*');
-    next();
-});*/
+app.get('/health', (req, res) => {
+  res.status(200).json({ ok: true, service: 'cv-ai-backend' });
+});
 
 //user
 app.use('/api/users', userRoutes);
@@ -61,7 +59,7 @@ app.use((err, req, res, next) => {
     res.status(statusCode).json({
         success: false,
         message: err.message || 'Internal Server Error',
-        stack: process.env.NODE_ENV === 'development' ? err.stack : undefined // Oculta el stack en producción
+        stack: undefined // ver errores con err.stack
     });
 
 });
@@ -69,30 +67,7 @@ app.use((err, req, res, next) => {
 
 const port = process.env.PORT;
 
-if (process.env.NODE_ENV === 'production') {
-
-    const sslKey = process.env.SSL_KEY;
-    const sslCert = process.env.SSL_CRT;
-
-    // Configuración de HTTPS para producción
-    const options = {
-        key: fs.readFileSync(sslKey),
-        cert: fs.readFileSync(sslCert)
-    };
-
-    const server = https.createServer(options, app);
-
-    server.listen(port, () => {
-        console.log(`Server HTTPS is listening to the port ${port}`);
-    }).on('error', (err) => {
-        console.error('Failed to start server:', err);
-    });
-
-} else {
-
-    // Configuración de HTTP para desarrollo local
-    app.listen(port, () => {
-        console.log(`Server HTTP is listening to the port ${port}`);
-    });
-
-}
+//moving to cloud run
+app.listen(port, () => {
+    console.log(`Server HTTP is listening to the port ${port}`);
+});

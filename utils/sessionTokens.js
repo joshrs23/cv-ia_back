@@ -4,7 +4,7 @@ const RefreshSessions = require('../models/refreshSessions');
 
 const ACCESS_TOKEN_TTL = process.env.ACCESS_TOKEN_TTL || '15m';
 const REFRESH_TOKEN_DAYS = Number(process.env.REFRESH_TOKEN_DAYS || 30);
-const REFRESH_COOKIE_NAME = process.env.REFRESH_COOKIE_NAME || 'cvia_refresh_token';
+const REFRESH_COOKIE_NAME = process.env.REFRESH_COOKIE_NAME || '__session';
 
 function normalizeClientType(value) {
   return value === 'mobile' ? 'mobile' : 'web';
@@ -65,11 +65,10 @@ async function createRefreshSession({ userId, refreshToken, clientType, userAgen
 }
 
 function getCookieOptions() {
-  const isProduction = process.env.NODE_ENV === 'production';
   return {
     httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'none' : 'lax',
+    secure: true,
+    sameSite: 'lax',
     maxAge: REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000,
     path: '/'
   };
