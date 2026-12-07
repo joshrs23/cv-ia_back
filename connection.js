@@ -65,7 +65,7 @@ app.use((err, req, res, next) => {
 });
 // end Middleware de manejo de errores
 
-const port = process.env.EPORT;
+const port = process.env.PORT || process.env.EPORT || 8080;
 
 //moving to cloud run
 app.listen(port, () => {

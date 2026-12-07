@@ -41,4 +41,4 @@ const refreshSessionSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-module.exports = mongoose.model('refresh_sessions', refreshSessionSchema);
+module.exports = require('./firestoreModel')(mongoose.model('refresh_sessions', refreshSessionSchema), 'refresh_sessions');

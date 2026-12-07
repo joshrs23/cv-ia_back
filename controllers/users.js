@@ -18,8 +18,8 @@ const {
   generateRefreshToken,
   getClientType,
   getRefreshTokenFromRequest,
-  hashRefreshToken,
   revokeRefreshSession,
+  rotateRefreshSession,
   setRefreshCookie
 } = require('../utils/sessionTokens');
 const { logAuthEvent } = require('../utils/authLogger');
@@ -333,15 +333,18 @@ exports.refreshSession = async (req, res) => {
     }
 
     const nextRefreshToken = generateRefreshToken();
-    const nextTokenHash = hashRefreshToken(nextRefreshToken);
-    await revokeRefreshSession(session, nextTokenHash);
-    await createRefreshSession({
-      userId: user._id,
-      refreshToken: nextRefreshToken,
-      clientType,
-      userAgent: req.headers['user-agent'],
-      ipAddress: getRequestIp(req)
-    });
+    const rotated = await rotateRefreshSession(
+      session, rawRefreshToken, nextRefreshToken, clientType,
+      req.headers['user-agent'], getRequestIp(req)
+    );
+    if (!rotated) {
+      await RefreshSessions.updateMany(
+        { userId: session.userId, revokedAt: null },
+        { $set: { revokedAt: new Date() } }
+      );
+      clearRefreshCookie(res);
+      return res.status(401).json({ success: false, message: 'Refresh token invalid or expired' });
+    }
 
     const accessToken = createAccessToken(user);
     if (clientType === 'web') {

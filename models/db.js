@@ -1,7 +1,3 @@
-const mongoose = require('mongoose');
+const { Firestore } = require('@google-cloud/firestore');
 
-mongoose.set('strictQuery', false);
-
-mongoose.connect(process.env.MONGO_URI)
-    .then(() => console.log('Database connected'))
-    .catch(err => console.error('Error conectando a MongoDB:', err.message));
+module.exports = new Firestore({ ignoreUndefinedProperties: true });

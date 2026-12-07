@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const RefreshSessions = require('../models/refreshSessions');
+const db = require('../models/db');
 
 const ACCESS_TOKEN_TTL = process.env.ACCESS_TOKEN_TTL || '15m';
 const REFRESH_TOKEN_DAYS = Number(process.env.REFRESH_TOKEN_DAYS || 30);
@@ -92,6 +93,38 @@ async function revokeRefreshSession(session, replacedByTokenHash = '') {
   await session.save();
 }
 
+async function rotateRefreshSession(session, refreshToken, nextRefreshToken, clientType, userAgent, ipAddress) {
+  const prefix = process.env.FIRESTORE_COLLECTION_PREFIX || '';
+  const collection = db.collection(`${prefix}refresh_sessions`);
+  const oldRef = collection.doc(String(session._id));
+  const newRef = collection.doc(crypto.randomBytes(12).toString('hex'));
+  const nextTokenHash = hashRefreshToken(nextRefreshToken);
+  const now = new Date();
+  return db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(oldRef);
+    if (!snapshot.exists) return false;
+    const previous = snapshot.data();
+    const expiresAt = previous.expiresAt?.toDate();
+    if (previous.tokenHash !== hashRefreshToken(refreshToken) || previous.revokedAt || !expiresAt || expiresAt <= now) {
+      return false;
+    }
+    transaction.update(oldRef, { revokedAt: now, replacedByTokenHash: nextTokenHash, updatedAt: now });
+    transaction.create(newRef, {
+      userId: String(session.userId),
+      tokenHash: nextTokenHash,
+      clientType,
+      userAgent: String(userAgent || ''),
+      ipAddress: String(ipAddress || ''),
+      expiresAt: getRefreshExpiresAt(),
+      revokedAt: null,
+      replacedByTokenHash: '',
+      createdAt: now,
+      updatedAt: now
+    });
+    return true;
+  });
+}
+
 async function findActiveRefreshSession(rawRefreshToken) {
   const tokenHash = hashRefreshToken(rawRefreshToken);
   const session = await RefreshSessions.findOne({
@@ -120,5 +153,6 @@ module.exports = {
   hashRefreshToken,
   normalizeClientType,
   revokeRefreshSession,
+  rotateRefreshSession,
   setRefreshCookie
 };

@@ -35,4 +35,4 @@ const entrySchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-module.exports = mongoose.model('entries', entrySchema);
+module.exports = require('./firestoreModel')(mongoose.model('entries', entrySchema), 'entries');

@@ -84,4 +84,4 @@ userSchema.methods.comparePassword = async function (password) {
   return await bcrypt.compare(password, this.password);
 };
 
-module.exports = mongoose.model('users', userSchema);
+module.exports = require('./firestoreModel')(mongoose.model('users', userSchema), 'users');

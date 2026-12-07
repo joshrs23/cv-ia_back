@@ -9,5 +9,4 @@ node_modules/
 logs/
 bd_schema/
 
-package.json
 package-lock.json
