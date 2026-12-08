@@ -86,8 +86,74 @@ test('Google authentication links the historical profile and isolates CVs', asyn
     const other = await googleSignIn('other-test@gmail.com', 'other-subject');
     const otherToken = other.idToken;
     const otherProfile = await request('/api/users/me', otherToken);
-    assert.notEqual((await otherProfile.json()).user._id, legacyId);
+    const otherId = (await otherProfile.json()).user._id;
+    assert.notEqual(otherId, legacyId);
     assert.equal((await request(`/api/entries/${entryId}`, otherToken)).status, 403);
+
+    const batch = db.batch();
+    for (let index = 0; index < 112; index++) {
+      const id = (index + 1).toString(16).padStart(24, '0');
+      const time = new Date(1700000000000 - (index < 3 ? 0 : index * 1000));
+      batch.create(db.collection('qa_entries').doc(id), {
+        userId: legacyId, company: index === 110 ? 'Needle Company' : 'Example', position: 'Engineer',
+        jobDescription: 'Example', resume: { summary: `CV ${index}` }, coverLetter: { body: ['Letter'] },
+        cvLanguage: index === 111 ? 'French' : 'English', createdAt: time,
+        historySortAt: time, historyCreatedAtMissing: false
+      });
+    }
+    batch.create(db.collection('qa_entries').doc('ffffffffffffffffffffffff'), {
+      userId: otherId, company: 'Other User', position: 'Engineer', jobDescription: 'Example',
+      resume: {}, coverLetter: {}, historySortAt: new Date(), historyCreatedAtMissing: false
+    });
+    await batch.commit();
+
+    let cursor = null;
+    const ids = [];
+    do {
+      const suffix = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+      const pageResponse = await request(`/api/entries/list?limit=10${suffix}`, ownerToken);
+      assert.equal(pageResponse.status, 200);
+      const page = await pageResponse.json();
+      assert.ok(page.entries.length <= 10);
+      for (const entry of page.entries) {
+        assert.equal(String(entry.userId), legacyId);
+        assert.equal('historySortAt' in entry, false);
+        ids.push(entry._id);
+      }
+      cursor = page.nextCursor;
+    } while (cursor);
+    assert.equal(ids.length, 113);
+    assert.equal(new Set(ids).size, 113);
+    assert.equal(ids[ids.length - 1], entryId);
+
+    const searchResponse = await request('/api/entries/list?limit=10&search=needle', ownerToken);
+    const searchPage = await searchResponse.json();
+    assert.equal(searchPage.entries.length, 1);
+    assert.equal(searchPage.entries[0].company, 'Needle Company');
+    const languageResponse = await request('/api/entries/list?limit=10&search=french', ownerToken);
+    assert.equal((await languageResponse.json()).entries[0].cvLanguage, 'French');
+    assert.equal((await request('/api/entries/list?limit=0', ownerToken)).status, 400);
+    assert.equal((await request('/api/entries/list?limit=10&cursor=invalid', ownerToken)).status, 400);
+
+    const firstPage = await (await request('/api/entries/list?limit=10', ownerToken)).json();
+    assert.equal((await request(`/api/entries/list?limit=10&cursor=${encodeURIComponent(firstPage.nextCursor)}`, otherToken)).status, 400);
+    assert.equal((await request(`/api/entries/list?limit=10&search=needle&cursor=${encodeURIComponent(firstPage.nextCursor)}`, ownerToken)).status, 400);
+    await db.collection('qa_entries').doc(firstPage.entries[9]._id).delete();
+    const afterDeletion = await request(`/api/entries/list?limit=10&cursor=${encodeURIComponent(firstPage.nextCursor)}`, ownerToken);
+    assert.equal(afterDeletion.status, 200);
+    const followingPage = await afterDeletion.json();
+    assert.equal(followingPage.entries.length, 10);
+    assert.ok(followingPage.entries.every((entry) => !firstPage.entries.some((first) => first._id === entry._id)));
+
+    const created = await request('/api/entries/add', ownerToken, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ company: 'New', position: 'Engineer', jobDescription: 'Example', resume: {}, coverLetter: {} })
+    });
+    assert.equal(created.status, 200);
+    const newEntry = (await created.json()).entry;
+    const stored = (await db.collection('qa_entries').doc(newEntry._id).get()).data();
+    assert.ok(stored.historySortAt);
+    assert.equal(stored.historyCreatedAtMissing, false);
     assert.equal((await request('/api/users/me', 'invalid')).status, 401);
     const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
     const now = Math.floor(Date.now() / 1000);
@@ -114,6 +180,7 @@ test('historical sorting metadata is repeatable and preserves entry data', async
   assert.equal(process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT, projectId);
   assert.match(process.env.FIRESTORE_EMULATOR_HOST || '', /^(127\.0\.0\.1|localhost):/);
   const { prepareEntry } = require('../scripts/prepare-history-order');
+  const { backfill } = require('../scripts/backfill-history-order');
   const db = new Firestore({ projectId });
   const ref = db.collection('entries').doc('historical-test');
   try {
@@ -128,6 +195,12 @@ test('historical sorting metadata is repeatable and preserves entry data', async
     assert.equal(data.historyCreatedAtMissing, true);
     assert.equal(data.historySortAt.toMillis(), 0);
     await assert.rejects(prepareEntry(db, ref.id, 'other'), /another user/);
+    await db.collection('entries').doc('new-unprepared').create({ userId: 'another-owner', createdAt: new Date('2024-01-01T00:00:00Z') });
+    const counts = await backfill(db);
+    assert.deepEqual(counts, { prepared: 1, existing: 1, failed: 0 });
+    const updated = (await db.collection('entries').doc('new-unprepared').get()).data();
+    assert.equal(updated.historyCreatedAtMissing, false);
+    assert.equal(updated.historySortAt.toMillis(), updated.createdAt.toMillis());
   } finally {
     await db.terminate();
   }

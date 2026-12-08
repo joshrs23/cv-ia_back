@@ -1,6 +1,7 @@
 const Entries = require('../models/entries');
 const Users = require('../models/users');
 const { validateGenerationResult } = require('../utils/generationResult');
+const { listHistoryPage } = require('../utils/historyPagination');
 const ALLOWED_CV_LANGUAGES = ['English', 'Spanish', 'French'];
 
 function sanitizeCvLanguage(value) {
@@ -68,9 +69,21 @@ exports.addEntry = async (req, res) => {
 
 exports.getEntries = async (req, res) => {
   try {
+    if (req.query.limit !== undefined || req.query.cursor !== undefined || req.query.search !== undefined) {
+      const result = await listHistoryPage({
+        userId: req.user.userId,
+        limit: req.query.limit,
+        cursor: req.query.cursor,
+        search: req.query.search
+      });
+      return res.json({ success: true, ...result });
+    }
     const entries = await Entries.find({ userId: req.user.userId }).sort({ createdAt: -1 });
     res.json({ success: true, entries });
   } catch (error) {
+    if (error.code === 'INVALID_HISTORY_QUERY') {
+      return res.status(400).json({ success: false, message: error.message });
+    }
     res.status(500).json({ success: false, message: 'Error: ' + error.message });
   }
 };

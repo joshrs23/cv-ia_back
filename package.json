@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --test",
     "test:emulator": "firebase emulators:exec --config firebase.test.json --project demo-cv-ia --only auth,firestore \"node --test tests/auth-emulator.integration.js\"",
+    "test:history-browser": "npm --prefix ../front run generate && firebase emulators:exec --config firebase.test.json --project demo-cv-ia --only auth,firestore \"node --test tests/history-browser.integration.js\"",
     "start": "node connection.js"
   },
   "keywords": [],

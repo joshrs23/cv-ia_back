@@ -35,6 +35,10 @@ module.exports = function firestoreModel(SchemaModel, collectionName) {
       document.updatedAt = now;
       const plain = document.toObject({ depopulate: true, versionKey: false });
       delete plain._id;
+      if (isNew && collectionName === 'entries') {
+        plain.historySortAt = now;
+        plain.historyCreatedAtMissing = false;
+      }
       const reference = collection.doc(String(document._id));
 
       if (isNew && collectionName === 'users') {
@@ -94,6 +98,7 @@ module.exports = function firestoreModel(SchemaModel, collectionName) {
   }
 
   Model.create = async (data) => new Model(data).save();
+  Model.fromSnapshot = (snapshot) => hydrate(snapshot, '');
   Model.findById = (id) => query(async (selection) => {
     if (!id || !mongoose.isValidObjectId(id)) return null;
     return hydrate(await collection.doc(String(id)).get(), selection);
