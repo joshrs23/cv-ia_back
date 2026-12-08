@@ -1,5 +1,4 @@
 const mongoose = require('mongoose');
-const bcrypt = require('bcrypt');
 const db = require('./db');
 
 function toFirestore(value) {
@@ -30,11 +29,6 @@ module.exports = function firestoreModel(SchemaModel, collectionName) {
       const isNew = document.isNew;
       const changed = document.modifiedPaths().filter((path) => !path.includes('.'));
       await document.validate({ validateModifiedOnly: !isNew });
-
-      if (collectionName === 'users' && document.isModified('password')) {
-        document.password = await bcrypt.hash(document.password, 10);
-        if (!changed.includes('password')) changed.push('password');
-      }
 
       const now = new Date();
       if (isNew) document.createdAt = now;
@@ -77,7 +71,7 @@ module.exports = function firestoreModel(SchemaModel, collectionName) {
   function hydrate(snapshot, selection) {
     if (!snapshot.exists) return null;
     const data = fromFirestore(snapshot.data());
-    if (collectionName === 'users' && selection !== '+password') delete data.password;
+    if (collectionName === 'users') delete data.password;
     return attach(SchemaModel.hydrate({ ...data, _id: snapshot.id }));
   }
 
@@ -100,18 +94,6 @@ module.exports = function firestoreModel(SchemaModel, collectionName) {
     if (!id || !mongoose.isValidObjectId(id)) return null;
     return hydrate(await collection.doc(String(id)).get(), selection);
   });
-  Model.findOne = (filter) => query(async (selection) => {
-    const field = collectionName === 'refresh_sessions' ? 'tokenHash' : 'email';
-    const value = field === 'email' && typeof filter[field] === 'string'
-      ? filter[field].trim().toLowerCase()
-      : filter[field];
-    const result = await collection.where(field, '==', value).limit(1).get();
-    if (result.empty) return null;
-    const document = hydrate(result.docs[0], selection);
-    if (filter.revokedAt === null && document.revokedAt != null) return null;
-    if (filter.expiresAt?.$gt && !(document.expiresAt > filter.expiresAt.$gt)) return null;
-    return document;
-  });
   Model.find = (filter) => query(async (selection, ordering) => {
     const result = await collection.where('userId', '==', String(filter.userId)).get();
     const documents = result.docs.map((snapshot) => hydrate(snapshot, selection));
@@ -127,25 +109,5 @@ module.exports = function firestoreModel(SchemaModel, collectionName) {
     await document.save();
     return document;
   };
-  Model.updateMany = async (filter, update) => {
-    const snapshots = await collection.where('userId', '==', String(filter.userId)).get();
-    let batch = db.batch();
-    let count = 0;
-    let batchCount = 0;
-    for (const snapshot of snapshots.docs) {
-      if (filter.revokedAt === null && snapshot.data().revokedAt != null) continue;
-      batch.update(snapshot.ref, { ...toFirestore(update.$set), updatedAt: new Date() });
-      count += 1;
-      batchCount += 1;
-      if (batchCount === 500) {
-        await batch.commit();
-        batch = db.batch();
-        batchCount = 0;
-      }
-    }
-    if (batchCount) await batch.commit();
-    return { modifiedCount: count };
-  };
-
   return Model;
 };

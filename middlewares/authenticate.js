@@ -1,5 +1,3 @@
-const jwt = require('jsonwebtoken');
-const secretKey = process.env.JWT_SECRET;
 const Users = require('../models/users'); 
 const { resolveFirebaseUser } = require('../utils/firebaseIdentity');
 
@@ -18,12 +16,7 @@ async function authenticate(req, res, next) {
     try {
 
         const rawToken = token.split(' ')[1];
-        let decodedToken;
-        try {
-            decodedToken = jwt.verify(rawToken, secretKey);
-        } catch (error) {
-            decodedToken = await resolveFirebaseUser(rawToken);
-        }
+        const decodedToken = await resolveFirebaseUser(rawToken);
 
         if (!decodedToken || !decodedToken.userId) {
             return res.status(401).json({ success: false, message: "Invalid token" });

@@ -1,5 +1,4 @@
 const mongoose = require('mongoose');
-const bcrypt = require('bcrypt');
 
 // Subesquemas
 const experienceSchema = new mongoose.Schema({
@@ -45,7 +44,6 @@ const languageSchema = new mongoose.Schema({
 // Modelo principal
 const userSchema = new mongoose.Schema({
   email:    { type: String, required: true, unique: true, lowercase: true, trim: true },
-  password: { type: String, required: true, minlength: 8, maxlength: 20, select: false },
   name:     { type: String, required: true },
 
   linkedin: { type: String, default: '' },
@@ -66,22 +64,5 @@ const userSchema = new mongoose.Schema({
   active:     { type: Boolean, default: true },
   ftime:      { type: Boolean, default: true }
 }, { timestamps: true });
-
-// Hash de contraseña
-
-userSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
-  try {
-    this.password = await bcrypt.hash(this.password, 10);
-    next();
-  } catch (error) {
-    next(error);
-  }
-});
-
-userSchema.methods.comparePassword = async function (password) {
-  if (!password) throw new Error('Password is required.');
-  return await bcrypt.compare(password, this.password);
-};
 
 module.exports = require('./firestoreModel')(mongoose.model('users', userSchema), 'users');

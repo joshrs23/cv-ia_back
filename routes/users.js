@@ -1,17 +1,8 @@
 const express = require('express');
 const router = express.Router();
-const { loginRateLimit, refreshRateLimit } = require('../middlewares/rateLimit');
-const { register, login, refreshSession, logout, logoutAll,
-        getProfile, updateProfile,
+const { getProfile, updateProfile,
         importLinkedIn, uploadPdf, importCvStructured } = require('../controllers/users');
 const gpt = require('../controllers/gpt');
-
-// auth
-router.post('/register', loginRateLimit, register);
-router.post('/login',    loginRateLimit, login);
-router.post('/refresh',  refreshRateLimit, refreshSession);
-router.post('/logout',   logout);
-router.post('/logout-all', logoutAll);
 
 // profile
 router.get ('/me',    getProfile);
