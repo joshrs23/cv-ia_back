@@ -1,23 +1,7 @@
 const fs = require('fs');
 const crypto = require('crypto');
 
-const projectId = process.env.GOOGLE_CLOUD_PROJECT;
-const accessToken = process.env.FIRESTORE_IMPORT_TOKEN;
-const ownerId = process.env.HISTORICAL_USER_ID;
-const sourcePath = process.argv[2];
 const expectedHash = 'b8726dc2653665825446ec4be8d2ec79336fdb7b64426c05add9ea62ea6067ac';
-
-if (!projectId || !accessToken || !ownerId || !sourcePath) {
-  throw new Error('Set GOOGLE_CLOUD_PROJECT, FIRESTORE_IMPORT_TOKEN and HISTORICAL_USER_ID, and provide the JSON file path.');
-}
-
-const allEntries = JSON.parse(fs.readFileSync(sourcePath, 'utf8'));
-const entries = allEntries.filter((entry) => entry.userId?.$oid === ownerId);
-const sortedIds = entries.map((entry) => entry._id?.$oid).sort();
-const idHash = crypto.createHash('sha256').update(sortedIds.join('\n')).digest('hex');
-if (entries.length !== 151 || new Set(sortedIds).size !== 151 || idHash !== expectedHash) {
-  throw new Error('Historical entry selection does not match the verified backup.');
-}
 
 function firestoreValue(value) {
   if (value === null) return { nullValue: null };
@@ -39,7 +23,7 @@ function firestoreValue(value) {
   throw new Error('Unsupported value in backup.');
 }
 
-async function importEntry(entry) {
+async function importEntry(entry, { projectId, accessToken, ownerId }) {
   const { _id, ...data } = entry;
   const path = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/entries/${encodeURIComponent(_id.$oid)}`;
   const response = await fetch(`${path}?currentDocument.exists=false`, {
@@ -50,17 +34,35 @@ async function importEntry(entry) {
   if (response.ok) return 'created';
   if (response.status === 409 || response.status === 400 || response.status === 412) {
     const existing = await fetch(path, { headers: { Authorization: `Bearer ${accessToken}` } });
-    if (existing.ok) throw new Error('An entry already exists; it was not overwritten.');
+    if (existing.ok) {
+      const document = await existing.json();
+      if (document.fields?.userId?.stringValue !== ownerId) {
+        throw new Error('An entry ID belongs to another user; it was not overwritten.');
+      }
+      return 'existing';
+    }
   }
   const error = await response.json().catch(() => ({}));
   throw new Error(`Firestore returned ${response.status}: ${error.error?.message || 'unknown error'}`);
 }
 
 async function main() {
-  const counts = { created: 0, failed: 0 };
+  const { GOOGLE_CLOUD_PROJECT: projectId, FIRESTORE_IMPORT_TOKEN: accessToken, HISTORICAL_USER_ID: ownerId } = process.env;
+  const sourcePath = process.argv[2];
+  if (!projectId || !accessToken || !ownerId || !sourcePath) {
+    throw new Error('Set GOOGLE_CLOUD_PROJECT, FIRESTORE_IMPORT_TOKEN and HISTORICAL_USER_ID, and provide the JSON file path.');
+  }
+  const allEntries = JSON.parse(fs.readFileSync(sourcePath, 'utf8'));
+  const entries = allEntries.filter((entry) => entry.userId?.$oid === ownerId);
+  const sortedIds = entries.map((entry) => entry._id?.$oid).sort();
+  const idHash = crypto.createHash('sha256').update(sortedIds.join('\n')).digest('hex');
+  if (entries.length !== 151 || new Set(sortedIds).size !== 151 || idHash !== expectedHash) {
+    throw new Error('Historical entry selection does not match the verified backup.');
+  }
+  const counts = { created: 0, existing: 0, failed: 0 };
   for (const entry of entries) {
     try {
-      counts[await importEntry(entry)] += 1;
+      counts[await importEntry(entry, { projectId, accessToken, ownerId })] += 1;
     } catch (error) {
       counts.failed += 1;
       console.error(error.message);
@@ -70,7 +72,11 @@ async function main() {
   if (counts.failed) process.exitCode = 1;
 }
 
-main().catch((error) => {
-  console.error(error.message);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { firestoreValue, importEntry };

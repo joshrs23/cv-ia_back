@@ -43,7 +43,8 @@ test('Google authentication links the historical profile and isolates CVs', asyn
   await db.collection('qa_users').doc(legacyId).create({ email: 'owner-test@gmail.com', name: 'Owner', active: true });
   await db.collection('qa_entries').doc(entryId).create({
     userId: legacyId, company: 'Example', position: 'Engineer', jobDescription: 'Example',
-    resume: { summary: 'Original CV' }, coverLetter: { body: ['Original letter'] }
+    resume: { summary: 'Original CV' }, coverLetter: { body: ['Original letter'] },
+    historySortAt: new Date(0), historyCreatedAtMissing: true
   });
 
   const child = spawn(process.execPath, ['connection.js'], {
@@ -79,6 +80,8 @@ test('Google authentication links the historical profile and isolates CVs', asyn
     assert.equal(entries.length, 1);
     assert.deepEqual(entries[0].resume, { summary: 'Original CV' });
     assert.deepEqual(entries[0].coverLetter, { body: ['Original letter'] });
+    assert.equal('historySortAt' in entries[0], false);
+    assert.equal('historyCreatedAtMissing' in entries[0], false);
 
     const other = await googleSignIn('other-test@gmail.com', 'other-subject');
     const otherToken = other.idToken;
@@ -104,5 +107,28 @@ test('Google authentication links the historical profile and isolates CVs', asyn
     }
     await db.terminate();
     await deleteApp(adminApp);
+  }
+});
+
+test('historical sorting metadata is repeatable and preserves entry data', async () => {
+  assert.equal(process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT, projectId);
+  assert.match(process.env.FIRESTORE_EMULATOR_HOST || '', /^(127\.0\.0\.1|localhost):/);
+  const { prepareEntry } = require('../scripts/prepare-history-order');
+  const db = new Firestore({ projectId });
+  const ref = db.collection('entries').doc('historical-test');
+  try {
+    const original = { userId: 'owner', resume: { summary: 'Original CV' }, coverLetter: { body: ['Original letter'] } };
+    await ref.create(original);
+    assert.equal(await prepareEntry(db, ref.id, 'owner'), 'prepared');
+    assert.equal(await prepareEntry(db, ref.id, 'owner'), 'existing');
+    const data = (await ref.get()).data();
+    assert.deepEqual(data.resume, original.resume);
+    assert.deepEqual(data.coverLetter, original.coverLetter);
+    assert.equal(data.createdAt, undefined);
+    assert.equal(data.historyCreatedAtMissing, true);
+    assert.equal(data.historySortAt.toMillis(), 0);
+    await assert.rejects(prepareEntry(db, ref.id, 'other'), /another user/);
+  } finally {
+    await db.terminate();
   }
 });

@@ -72,6 +72,10 @@ module.exports = function firestoreModel(SchemaModel, collectionName) {
     if (!snapshot.exists) return null;
     const data = fromFirestore(snapshot.data());
     if (collectionName === 'users') delete data.password;
+    if (collectionName === 'entries') {
+      delete data.historySortAt;
+      delete data.historyCreatedAtMissing;
+    }
     return attach(SchemaModel.hydrate({ ...data, _id: snapshot.id }));
   }
 
