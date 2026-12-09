@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
+const os = require('node:os');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const puppeteer = require('puppeteer');
@@ -48,8 +49,12 @@ test('history pages, searches, reloads and deletes with Google authentication', 
     const createdAt = new Date(1700000000000 - index * 1000);
     batch.create(db.collection(`${prefix}entries`).doc(id), {
       userId: ownerId, company: index === 22 ? 'Needle Company' : `Company ${String(index).padStart(2, '0')}`,
-      position: 'Engineer', jobDescription: 'QA job', resume: { summary: 'QA resume' },
-      coverLetter: { body: ['QA letter'] }, cvLanguage: index === 24 ? 'French' : 'English',
+      position: 'Engineer', jobDescription: 'QA job', resume: {
+        personalInformation: { name: 'QA Candidate', email: 'qa@example.invalid', phone: '', location: '', linkedin: '', github: '' },
+        professionalHeadline: 'Engineer', summary: 'QA résumé con ñ', skills: { Languages: ['JavaScript'] }, professionalExperience: [],
+        additionalExperience: [], education: [], awards: [], languages: [], projects: []
+      }, coverLetter: { date: '2026-01-01', recipient: 'Team', body: ['Bonjour, équipe'], closing: 'Merci' },
+      cvLanguage: index === 24 ? 'French' : 'English',
       createdAt, historySortAt: createdAt, historyCreatedAtMissing: false
     });
   }
@@ -98,6 +103,7 @@ test('history pages, searches, reloads and deletes with Google authentication', 
     }
   });
   let browser;
+  const downloads = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-ia-browser-pdf-'));
   try {
     const port = await listen(server);
     let ready = false;
@@ -112,6 +118,8 @@ test('history pages, searches, reloads and deletes with Google authentication', 
     const executablePath = process.env.PUPPETEER_EXECUTABLE_PATH || (fs.existsSync(windowsChrome) ? windowsChrome : undefined);
     browser = await puppeteer.launch({ headless: true, ...(executablePath ? { executablePath } : {}), args: ['--no-sandbox'] });
     const page = await browser.newPage();
+    const cdp = await page.createCDPSession();
+    await cdp.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     const base = `http://localhost:${port}`;
@@ -130,6 +138,27 @@ test('history pages, searches, reloads and deletes with Google authentication', 
     await page.goto(`${base}/generate`, { waitUntil: 'networkidle2' });
     await page.waitForFunction(() => document.querySelectorAll('article').length === 10);
     assert.match(await page.$eval('article', (element) => element.textContent), /Company 00/);
+    await page.$eval('article details summary', (element) => element.click());
+    assert.match(await page.$eval('article details', (element) => element.innerText), /QA résumé con ñ/);
+    assert.match(await page.$eval('article details', (element) => element.innerText), /Bonjour, équipe/);
+    for (const [button, expected] of [['CV PDF', 'QA résumé con ñ'], ['CL PDF', 'Bonjour, équipe']]) {
+      const previousFiles = new Set(fs.readdirSync(downloads));
+      await page.evaluate((label) => {
+        const buttons = [...document.querySelector('article').querySelectorAll('button')];
+        buttons.find((element) => element.textContent.trim() === label).click();
+      }, button);
+      let downloaded;
+      for (let attempt = 0; attempt < 100; attempt++) {
+        downloaded = fs.readdirSync(downloads).find((name) => name.endsWith('.pdf') && !previousFiles.has(name));
+        if (downloaded) break;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      const uiErrors = await page.evaluate(() => [...document.querySelectorAll('[class*="red"]')].map((el) => el.innerText).filter(Boolean).slice(0, 4));
+      assert.ok(downloaded, `${button} did not download a PDF; browser errors: ${errors.join('; ')}; UI: ${uiErrors.join('; ')}; files: ${fs.readdirSync(downloads).join(', ')}`);
+      const pdf = fs.readFileSync(path.join(downloads, downloaded));
+      assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+      assert.ok(pdf.includes(Buffer.from(expected, 'latin1')), `${button} lost the expected content`);
+    }
     await clickButton(page, 'Next');
     await page.waitForFunction(() => document.body.innerText.includes('Page 2'));
     assert.match(await page.$eval('article', (element) => element.textContent), /Company 10/);
@@ -149,11 +178,18 @@ test('history pages, searches, reloads and deletes with Google authentication', 
     await clickButton(page, 'Delete');
     await clickButton(page, 'Yes, delete');
     await page.waitForFunction(() => document.querySelectorAll('article').length === 10 && document.querySelector('article').textContent.includes('Company 01'));
+    await clickButton(page, 'Log out');
+    await page.waitForFunction(() => location.pathname === '/login');
+    await page.reload({ waitUntil: 'networkidle2' });
+    assert.equal(new URL(page.url()).pathname, '/login');
+    assert.equal(await page.evaluate(() => localStorage.getItem('user')), null);
     assert.deepEqual(errors, []);
   } finally {
     if (browser) await browser.close();
     if (server.listening) await new Promise((resolve) => server.close(resolve));
     if (child.exitCode === null) { child.kill(); await once(child, 'exit'); }
     await db.terminate();
+    for (const name of fs.readdirSync(downloads)) fs.unlinkSync(path.join(downloads, name));
+    fs.rmdirSync(downloads);
   }
 });

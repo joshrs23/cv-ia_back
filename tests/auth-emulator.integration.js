@@ -154,6 +154,26 @@ test('Google authentication links the historical profile and isolates CVs', asyn
     const stored = (await db.collection('qa_entries').doc(newEntry._id).get()).data();
     assert.ok(stored.historySortAt);
     assert.equal(stored.historyCreatedAtMissing, false);
+    const resume = { personalInformation: { name: 'QA Candidate', email: 'qa@example.invalid', phone: '555', location: 'Montréal', linkedin: '', github: '' },
+      professionalHeadline: 'Software Developer', summary: 'Experiencia con acentos y ñ.', skills: { Languages: ['JavaScript'] },
+      professionalExperience: [], additionalExperience: [], education: [], awards: [], languages: [], projects: [] };
+    const coverLetter = { date: '2026-01-01', recipient: 'Équipe', body: ['Bonjour, señor.'], closing: 'Merci' };
+    const updated = await request('/api/entries/update', ownerToken, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: newEntry._id, resume, coverLetter })
+    });
+    assert.equal(updated.status, 200);
+    const retrieved = await (await request(`/api/entries/${newEntry._id}`, ownerToken)).json();
+    assert.deepEqual(retrieved.entry.resume, resume);
+    assert.deepEqual(retrieved.entry.coverLetter, coverLetter);
+    const rejected = await request('/api/entries/update', ownerToken, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: newEntry._id, resume, coverLetter: { ...coverLetter, body: [] } })
+    });
+    assert.equal(rejected.status, 400);
+    const unchanged = await (await request(`/api/entries/${newEntry._id}`, ownerToken)).json();
+    assert.deepEqual(unchanged.entry.resume, resume);
+    assert.deepEqual(unchanged.entry.coverLetter, coverLetter);
     assert.equal((await request('/api/users/me', 'invalid')).status, 401);
     const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
     const now = Math.floor(Date.now() / 1000);

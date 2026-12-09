@@ -1,0 +1,33 @@
+name: Backend QA
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install backend dependencies
+        run: npm install --no-audit --no-fund
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools@14
+      - name: Unit and contract tests
+        run: npm test
+      - name: Auth and Firestore emulator integration tests
+        run: npm run test:emulator
