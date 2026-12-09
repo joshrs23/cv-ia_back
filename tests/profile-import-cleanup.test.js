@@ -9,6 +9,14 @@ const actualMulter = require('multer');
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-ia-import-qa-'));
 let profile;
 let failSave = false;
+let cleanupFinished = false;
+let cleanupFinishedAtResponse = false;
+const unlink = fs.promises.unlink.bind(fs.promises);
+fs.promises.unlink = async (...args) => {
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  await unlink(...args);
+  cleanupFinished = true;
+};
 
 function stub(moduleName, exports) {
   const filename = require.resolve(moduleName);
@@ -32,6 +40,10 @@ stub('../controllers/gpt', { extractProfileFromCvText: async (text) => {
 
 const { importCvStructured } = require('../controllers/users');
 const app = express();
+app.use((req, res, next) => {
+  res.on('finish', () => { cleanupFinishedAtResponse = cleanupFinished; });
+  next();
+});
 app.post('/api/users/import-cv', importCvStructured);
 const server = app.listen(0, '127.0.0.1');
 
@@ -56,6 +68,8 @@ async function upload(name, content) {
 
 test.beforeEach(() => {
   failSave = false;
+  cleanupFinished = false;
+  cleanupFinishedAtResponse = false;
   profile = { skills: ['Existing'], languages: [], experiences: [], educations: [], projects: [], awards: [],
     async save() { if (failSave) throw new Error('Synthetic save error'); } };
 });
@@ -66,17 +80,19 @@ test.after(async () => {
   fs.rmdirSync(tempDir);
 });
 
-test('PDF import merges profile data and schedules temporary file removal', async () => {
+test('PDF import merges profile data and removes the temporary file before responding', async () => {
   const result = await upload('sample.pdf', 'synthetic CV');
   assert.equal(result.status, 200);
   assert.equal(result.data.success, true);
   assert.deepEqual(profile.skills, ['Existing', 'JavaScript']);
+  assert.equal(cleanupFinishedAtResponse, true);
   await waitForCleanup();
 });
 
-test('DOCX import schedules temporary file removal', async () => {
+test('DOCX import removes the temporary file before responding', async () => {
   const result = await upload('sample.docx', 'synthetic CV');
   assert.equal(result.status, 200);
+  assert.equal(cleanupFinishedAtResponse, true);
   await waitForCleanup();
 });
 
@@ -84,10 +100,14 @@ test('temporary files are removed after extraction, parsing and save errors', as
   for (const [input, status] of [['extraction-error', 422], ['parse-error', 500]]) {
     const result = await upload('sample.pdf', input);
     assert.equal(result.status, status);
+    assert.equal(cleanupFinishedAtResponse, true);
     await waitForCleanup();
+    cleanupFinished = false;
+    cleanupFinishedAtResponse = false;
   }
   failSave = true;
   const result = await upload('sample.pdf', 'synthetic CV');
   assert.equal(result.status, 500);
+  assert.equal(cleanupFinishedAtResponse, true);
   await waitForCleanup();
 });

@@ -237,54 +237,64 @@ exports.importCvStructured = [
   uploadImport.single('cv'),
   async (req, res) => {
     let tmpPath = '';
+    let status = 200;
+    let body;
     try {
-      if (!req.file) {
-        return res.status(400).json({ success: false, message: 'File missing' });
-      }
-
-      tmpPath = req.file.path;
-      const text = await parseCvDocument(req.file.path, req.file.originalname);
-      if (!cleanString(text)) {
-        return res.status(400).json({ success: false, message: 'Could not extract readable text from file.' });
-      }
-
-      const extraction = await extractProfileFromCvText(text, 2);
-      if (!extraction.success) {
-        return res.status(422).json({
-          success: false,
-          message: extraction.message || 'Structured import failed',
-          errors: extraction.errors || []
-        });
-      }
-
-      const normalized = normalizeImportedProfile(extraction.data);
-      const user = await Users.findById(req.user.userId);
-      if (!user) {
-        return res.status(404).json({ success: false, message: 'User not found' });
-      }
-
-      applyImportedProfile(user, normalized);
-      user.cvPdfPath = req.file.filename;
-      await user.save();
-
-      res.json({
-        success: true,
-        message: 'CV imported and merged into profile.',
-        imported: {
-          skills: normalized.skills.length,
-          languages: normalized.languages.length,
-          experiences: normalized.experiences.length,
-          educations: normalized.educations.length,
-          projects: normalized.projects.length,
-          awards: normalized.awards.length
+      body = await (async () => {
+        if (!req.file) {
+          status = 400;
+          return { success: false, message: 'File missing' };
         }
-      });
+
+        tmpPath = req.file.path;
+        const text = await parseCvDocument(req.file.path, req.file.originalname);
+        if (!cleanString(text)) {
+          status = 400;
+          return { success: false, message: 'Could not extract readable text from file.' };
+        }
+
+        const extraction = await extractProfileFromCvText(text, 2);
+        if (!extraction.success) {
+          status = 422;
+          return {
+            success: false,
+            message: extraction.message || 'Structured import failed',
+            errors: extraction.errors || []
+          };
+        }
+
+        const normalized = normalizeImportedProfile(extraction.data);
+        const user = await Users.findById(req.user.userId);
+        if (!user) {
+          status = 404;
+          return { success: false, message: 'User not found' };
+        }
+
+        applyImportedProfile(user, normalized);
+        user.cvPdfPath = req.file.filename;
+        await user.save();
+
+        return {
+          success: true,
+          message: 'CV imported and merged into profile.',
+          imported: {
+            skills: normalized.skills.length,
+            languages: normalized.languages.length,
+            experiences: normalized.experiences.length,
+            educations: normalized.educations.length,
+            projects: normalized.projects.length,
+            awards: normalized.awards.length
+          }
+        };
+      })();
     } catch (err) {
-      res.status(500).json({ success: false, message: err.message || 'CV import failed' });
+      status = 500;
+      body = { success: false, message: err.message || 'CV import failed' };
     } finally {
-      if (tmpPath && fs.existsSync(tmpPath)) {
-        fs.unlink(tmpPath, () => {});
+      if (tmpPath) {
+        await fs.promises.unlink(tmpPath).catch(() => {});
       }
     }
+    res.status(status).json(body);
   }
 ];
